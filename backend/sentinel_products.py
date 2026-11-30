@@ -7,7 +7,7 @@ from .supabase_client import supabase
 BUCKET = "sentinel-products"
 
 
-def candidates(s1, s2):
+def candidates(s1, s2, osm=None):
     for obs in s1.get("observations") or []:
         for item in obs.get("layers") or []:
             kind = item["layer_type"]
@@ -18,6 +18,11 @@ def candidates(s1, s2):
     for kind, path in (s2.get("files") or {}).items():
         if kind in {"true_colour", "ndwi", "mndwi", "flood_mask", "valid_mask"} and isinstance(path, str):
             yield "sentinel2", scene.get("id") or "during", scene.get("date_utc"), kind, {"local_path": path}
+
+    if osm and osm.get("status") == "ready":
+        for kind in ("roads", "buildings"):
+            if osm.get(kind):
+                yield "osm", "reference", None, kind, {"local_path": osm[kind], "attribution": osm.get("attribution")}
 
 
 def store(path, key, mime):
@@ -58,15 +63,15 @@ def optical_preview(path, kind):
     return png, bounds
 
 
-def publish_products(event_id, run_id, s1, s2):
+def publish_products(event_id, run_id, s1, s2, osm=None):
     products = []
-    for source, obs_id, acquired, kind, item in candidates(s1, s2):
+    for source, obs_id, acquired, kind, item in candidates(s1, s2, osm):
         path = Path(item["local_path"])
         band = item.get("band")
         folder = f"{event_id}/{run_id}/{source}/{Path(obs_id).name}/{band or 'common'}"
         key = f"{folder}/{path.name}"
         product = {"source": source, "observation_id": obs_id, "acquired_at": acquired, "layer_type": kind,
-                   "band": band, "bounds": item.get("bounds"), "format": path.suffix.lower()[1:]}
+                   "band": band, "attribution": item.get("attribution"), "bounds": item.get("bounds"), "format": path.suffix.lower()[1:]}
         try:
             mime = {".png":"image/png", ".geojson":"application/geo+json", ".tif":"image/tiff"}[path.suffix.lower()]
             store(path, key, mime)

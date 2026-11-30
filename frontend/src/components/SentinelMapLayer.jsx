@@ -43,8 +43,8 @@ export default function SentinelMapLayer({ layer, onError }) {
     },[layer,onError]);
     if (asset?.geo) {
         const kind=layer.layer_type;
-        const color=kind.includes("coverage") ? "#21825d" : kind.includes("limitation") ? "#af731e" : "#126cbe";
-        return <GeoJSON data={asset.geo} style={{color,weight:1,fillOpacity:0.31}}/>;
+        const color=kind === "buildings" ? "#805d44" : kind === "roads" ? "#5d6668" : kind.includes("coverage") ? "#21825d" : kind.includes("limitation") ? "#af731e" : "#126cbe";
+        return <GeoJSON data={asset.geo} attribution={layer.source === "osm" ? layer.attribution : undefined} style={{color,weight:kind === "roads" ? 2 : 1,fillOpacity:0.31}}/>;
     }
     if (!asset?.url || !layer.bounds) return null;
     const [w,s,e,n]=layer.bounds;

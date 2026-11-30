@@ -1,4 +1,4 @@
-import SentinelMapLayer from "./SentinelMapLayer";
+import ProductOverlay from "./ProductOverlay";
 import { layerLabel } from "../utils/sentinelLabels";
 import { CircleMarker, Popup } from "react-leaflet";
 import { addressOf } from "../services/propertyService";
@@ -80,9 +80,7 @@ function bindFloodPopup(feature, leafletLayer){
     }
 }
 function EventMap({ aoi, roadsLayer, emsLayers, imageLayers = [], mapProducts = [], properties = [] }){
-    const [selection,setSelection] = useState("");
     const [productError,setProductError] = useState("");
-    const current = mapProducts.find(p => p.storage_path === selection);
     const [roads,setRoads] = useState(null);
     const [floods,setFloods] = useState([]);
     const [loading,setLoading] = useState(true);
@@ -140,13 +138,9 @@ function EventMap({ aoi, roadsLayer, emsLayers, imageLayers = [], mapProducts = 
 
     }, [roadsLayer, emsLayers]);
 
-    if(loading){
-        return <p className="loading">Se încarcă straturile hărții…</p>;
-    }
 
-    if(error){
-        return <p role="alert">{error}</p>;
-    }
+
+
 
     return(
         <section className="card">
@@ -157,13 +151,9 @@ function EventMap({ aoi, roadsLayer, emsLayers, imageLayers = [], mapProducts = 
             )}
             </div>
 
-            {mapProducts.length > 0 && <label className="field mb-3">Strat Sentinel de analiză
-                <select value={current ? selection : ""} onChange={e => {setSelection(e.target.value); setProductError("");}}>
-                    <option value="">Alege un strat</option>
-                    {mapProducts.map(p => <option key={p.storage_path} value={p.storage_path}>{layerLabel(p)}</option>)}
-                </select>
-            </label>}
-            {current && productError && <p role="alert">{productError}</p>}
+            {loading && <p role="status">Se încarcă straturile de referință…</p>}
+            {error && <p role="alert">{error}</p>}
+            {productError && <p role="alert">{productError}</p>}
             <div className="overflow-hidden rounded-xl border border-line">
 
             <MapContainer
@@ -229,6 +219,10 @@ function EventMap({ aoi, roadsLayer, emsLayers, imageLayers = [], mapProducts = 
                         );
                     })}
 
+                    {mapProducts.map(product =>
+                        <ProductOverlay key={product.storage_path} product={product} reportError={setProductError}/>
+                    )}
+
                     {/* OpenStreetMap roads */}
                     {roads && (
                         <LayersControl.Overlay
@@ -265,7 +259,7 @@ function EventMap({ aoi, roadsLayer, emsLayers, imageLayers = [], mapProducts = 
                     ))}
 
                 </LayersControl>
-                {current && <SentinelMapLayer key={current.storage_path} layer={current} onError={setProductError}/>}
+
                 {properties.filter(property => property.latitude != null && property.longitude != null).map(property => (
                     <CircleMarker key={property.id} center={[property.latitude, property.longitude]} radius={7}
                         pathOptions={{ color: property.status === "Potențial afectată" ? "#b91c1c" : "#0f766e" }}>
