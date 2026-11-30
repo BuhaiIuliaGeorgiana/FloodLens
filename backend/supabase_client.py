@@ -41,15 +41,30 @@ def update_pipeline_run(
     if payload:
         supabase.table("pipeline_runs").update(payload).eq("id", run_id).execute()
 
-def get_existing_layer_keys(event_id: str) -> set[tuple[str, str|None,str]]:
+def _normalize_timestamp(value: str | None) -> str | None:
+    # Aceeasi normalizare ca in exporter: baza de date intoarce "+00:00", pipeline-ul "Z" cu microsecunde.
+    if not value:
+        return None
+    from datetime import datetime, timezone
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return str(value)
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc).isoformat()
+
+
+def get_existing_layer_keys(event_id: str) -> set[tuple[str, str | None, str, str | None, str | None]]:
     res = (
         supabase.table("event_layers")
-        .select("source, acquired_at, layer_type")
+        .select("source, acquired_at, layer_type, observation_id, run_id")
         .eq("event_id", event_id)
         .execute()
     )
     return {
-        (row["source"], row.get("acquired_at"), row["layer_type"]) for row in (res.data or [])
+        (row["source"], _normalize_timestamp(row.get("acquired_at")), row["layer_type"], row.get("observation_id"), row.get("run_id") if row.get("observation_id") else None)
+        for row in (res.data or [])
     }
 
 def upload_file(local_path: Path, storage_path: str, content_type: str = "application/octet-stream") -> str:
@@ -63,4 +78,3 @@ def upload_file(local_path: Path, storage_path: str, content_type: str = "applic
 
 def insert_event_layer(layer_row: dict) -> None:
     supabase.table("event_layers").insert(layer_row).execute()
-

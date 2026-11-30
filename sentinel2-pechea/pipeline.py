@@ -83,10 +83,14 @@ def process_sentinel2(event: Dict[str, Any], output_dir: str) -> Dict[str, Any]:
     before_masked = mask_s2_clouds(before_scene)
     during_masked = mask_s2_clouds(during_scene)
     
-    # Valid observation mask (where pixels are NOT masked by clouds)
-    valid_mask = during_masked.select("SCL").mask().rename("valid_mask")
-    
-    # Calculate coverage ratio of valid non-cloudy area over the AOI
+    # Ambele scene trebuie să aibă date MNDWI pentru a detecta o schimbare.
+    before_indices = calculate_water_indices(before_masked)
+    during_indices = calculate_water_indices(during_masked)
+    valid_mask = during_indices.select("MNDWI").mask().And(
+        before_indices.select("MNDWI").mask()
+    ).unmask(0).rename("valid_mask")
+
+    # Proporția din AOI analizabilă în ambele scene.
     stats = valid_mask.reduceRegion(
         reducer=ee.Reducer.mean(),
         geometry=aoi,
@@ -95,9 +99,7 @@ def process_sentinel2(event: Dict[str, Any], output_dir: str) -> Dict[str, Any]:
     ).getInfo()
     analyzable_area_pct = round((stats.get("valid_mask", 0) or 0) * 100, 2)
 
-    # Calculate Indices & RGB
-    before_indices = calculate_water_indices(before_masked)
-    during_indices = calculate_water_indices(during_masked)
+    # Calculate RGB
     
     during_rgb = compute_rgb(during_masked)
     during_ndwi = during_indices.select("NDWI")
@@ -116,6 +118,7 @@ def process_sentinel2(event: Dict[str, Any], output_dir: str) -> Dict[str, Any]:
     valid_mask_path = os.path.join(output_dir, "valid_mask.tif")
     flood_mask_path = os.path.join(output_dir, "flood_mask.tif")
     geojson_path = os.path.join(output_dir, "flood_extent.geojson")
+    coverage_path = os.path.join(output_dir, "valid_coverage.geojson")
     summary_path = os.path.join(output_dir, "summary.json")
 
     export_image_to_local_geotiff(during_rgb.clip(aoi), aoi, rgb_path, scale=scale, crs=crs)
@@ -124,6 +127,8 @@ def process_sentinel2(event: Dict[str, Any], output_dir: str) -> Dict[str, Any]:
     export_image_to_local_geotiff(valid_mask.clip(aoi), aoi, valid_mask_path, scale=scale, crs=crs)
     export_image_to_local_geotiff(flood_mask.clip(aoi), aoi, flood_mask_path, scale=scale, crs=crs)
     export_mask_to_geojson(flood_mask.clip(aoi), aoi, geojson_path, scale=scale, crs=crs)
+
+    export_mask_to_geojson(valid_mask.clip(aoi), aoi, coverage_path, scale=scale, crs=crs)
 
     metadata = {
         "event_id": event.get("id"),
@@ -145,7 +150,8 @@ def process_sentinel2(event: Dict[str, Any], output_dir: str) -> Dict[str, Any]:
             "mndwi": mndwi_path,
             "valid_mask": valid_mask_path,
             "flood_mask": flood_mask_path,
-            "flood_extent_geojson": geojson_path
+            "flood_extent_geojson": geojson_path,
+            "valid_coverage_geojson": coverage_path
         },
         "metadata": metadata
     }

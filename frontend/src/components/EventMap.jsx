@@ -1,3 +1,5 @@
+import { CircleMarker, Popup } from "react-leaflet";
+import { addressOf } from "../services/propertyService";
 import { useState, useEffect } from "react";
 import {
     MapContainer,
@@ -92,7 +94,7 @@ function getImageLabel(layer) {
         formatDate(layer.acquired_at),
     ].filter(Boolean).join(" — ");
 }
-function EventMap({ aoi, roadsLayer, emsLayers, imageLayers = [] }){
+function EventMap({ aoi, roadsLayer, emsLayers, imageLayers = [], properties = [] }){
     const [roads,setRoads] = useState(null);
     const [floods,setFloods] = useState([]);
     const [loading,setLoading] = useState(true);
@@ -268,6 +270,13 @@ function EventMap({ aoi, roadsLayer, emsLayers, imageLayers = [] }){
                     ))}
 
                 </LayersControl>
+                {properties.filter(property => property.latitude != null && property.longitude != null).map(property => (
+                    <CircleMarker key={property.id} center={[property.latitude, property.longitude]} radius={7}
+                        pathOptions={{ color: property.status === "Potențial afectată" ? "#b91c1c" : "#0f766e" }}>
+                        <Popup><strong>{property.company_clients?.name} · {property.name}</strong>
+                            <p>{addressOf(property)}</p><p>{property.status}</p></Popup>
+                    </CircleMarker>
+                ))}
             </MapContainer>
             </div>
 

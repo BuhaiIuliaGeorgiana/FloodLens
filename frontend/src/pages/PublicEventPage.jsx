@@ -1,3 +1,5 @@
+import EventPropertyAnalysis from "../components/EventPropertyAnalysis";
+import { useCompany } from "../hooks/useCompany";
 
 import { supabase } from "../config/supabase";
 import { useState, useEffect, useMemo } from "react";
@@ -7,6 +9,8 @@ import EventMap from "../components/EventMap";
 import Icon from "../components/Icon";
 
 function PublicEventPage(){
+    const { membership } = useCompany();
+    const [propertyMarkers, setPropertyMarkers] = useState(null);
     const {slug} = useParams();
     const [event,setEvent] = useState(null);
     const [loading,setLoading] = useState(true);
@@ -111,6 +115,7 @@ function PublicEventPage(){
                 {/* Display the event zone, real roads and EMS flood zones */}
                 {(event.aoi_geojson || roadsLayer || emsLayers.length > 0 || imageLayers.length > 0) && (
                     <EventMap
+                        properties={event.visibility === "private" && membership?.company_id === event.company_id && membership.profile_complete && propertyMarkers?.eventId === event.id ? propertyMarkers.rows : []}
                         aoi={event.aoi_geojson}
                         roadsLayer={roadsLayer}
                         emsLayers={emsLayers}
@@ -118,6 +123,8 @@ function PublicEventPage(){
                     />
                 )}
 
+                {event.visibility === "private" && membership?.company_id === event.company_id && membership.profile_complete &&
+                    <EventPropertyAnalysis key={event.id} event={event} onMarkers={setPropertyMarkers}/>}
                 <section className="card">
                     <div className="card-header"><h2 className="card-title">Surse de date disponibile</h2>
                         <span className="badge badge-muted">{layers.length}</span></div>
