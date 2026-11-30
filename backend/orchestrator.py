@@ -145,7 +145,13 @@ def run_event_pipeline(event_id: str, run_id: str) -> None:
 
         try:
             import ee
-            ee.Initialize(project=os.getenv("EE_PROJECT"))
+            import google.auth
+
+            credentials, _ = google.auth.default(
+                scopes=["https://www.googleapis.com/auth/earthengine"]
+            )
+            ee.Initialize(credentials=credentials, project=os.environ["EE_PROJECT"])
+            print("[EE] Inițializare reușită", flush=True)
         except Exception as exc:
             print(f"[EE init skipped] {exc}")
 
