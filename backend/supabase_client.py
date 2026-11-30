@@ -12,7 +12,8 @@ def get_event(event_id: str) -> dict | None:
         .maybe_single()
         .execute()
     )
-    return res.data
+    # maybe_single() întoarce None, nu un răspuns gol, când rândul nu există sau nu este vizibil.
+    return res.data if res else None
 
 
 def create_pipeline_run(event_id: str) -> str:

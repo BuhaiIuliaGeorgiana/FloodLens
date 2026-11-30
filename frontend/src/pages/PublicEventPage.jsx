@@ -1,6 +1,7 @@
 import ProcessingPanel from "../components/ProcessingPanel";
 import { useAuth } from "../hooks/useAuth";
 import EventPropertyAnalysis from "../components/EventPropertyAnalysis";
+import FloodEvolution from "../components/FloodEvolution";
 import { useCompany } from "../hooks/useCompany";
 
 import { supabase } from "../config/supabase";
@@ -15,6 +16,7 @@ function EventPage({ slug, processingError }){
     const { user } = useAuth();
     const [revision, setRevision] = useState(0);
     const [propertyMarkers, setPropertyMarkers] = useState(null);
+    const [reportsVersion, setReportsVersion] = useState(0);
     const [event,setEvent] = useState(null);
     const [loading,setLoading] = useState(true);
     const [error,setError] = useState("");
@@ -100,6 +102,7 @@ function EventPage({ slug, processingError }){
         ? companyAccess && (ownEvent || membership.role === "admin")
         : ownEvent);
     const place = [event.locality, event.county].filter(Boolean).join(", ");
+    const companyMember = event.visibility === "private" && membership?.company_id === event.company_id && membership.profile_complete;
 
     return(
         <>
@@ -123,7 +126,7 @@ function EventPage({ slug, processingError }){
                 {processingError && <p role="alert">
                     Evenimentul a fost salvat. {processingError} Poți încerca din nou din panoul de procesare.
                 </p>}
-                {canProcess && <ProcessingPanel key={event.id} eventId={event.id}
+                {canProcess && <ProcessingPanel key={`processing-${event.id}`} eventId={event.id}
                     onRunFinished={() => setRevision(value => value + 1)}/>}
                 {/* Display the event zone, real roads and EMS flood zones */}
                 {(event.aoi_geojson || roadsLayer || emsLayers.length > 0 || imageLayers.length > 0) && (
@@ -136,8 +139,11 @@ function EventPage({ slug, processingError }){
                     />
                 )}
 
-                {event.visibility === "private" && membership?.company_id === event.company_id && membership.profile_complete &&
-                    <EventPropertyAnalysis key={event.id} event={event} onMarkers={setPropertyMarkers}/>}
+                <FloodEvolution key={`evolution-${event.id}`} event={event} canSaveReport={Boolean(companyMember && event.company_id)}
+                    onReportSaved={() => setReportsVersion(value => value + 1)}/>
+
+                {companyMember &&
+                    <EventPropertyAnalysis key={`properties-${event.id}`} event={event} onMarkers={setPropertyMarkers} reportsVersion={reportsVersion}/>}
                 <section className="card">
                     <div className="card-header"><h2 className="card-title">Surse de date disponibile</h2>
                         <span className="badge badge-muted">{layers.length}</span></div>

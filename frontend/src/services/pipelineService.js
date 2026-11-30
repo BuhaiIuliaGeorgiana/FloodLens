@@ -63,3 +63,37 @@ export async function getLatestRun(eventId){
 
     return data;
 }
+
+// Compare two observations of the event; the service aligns the masks and returns
+// the comparison layer, the hectares per category and both observation ids.
+export async function compareObservations(eventId, firstLayerId, secondLayerId){
+    if(!isPipelineConfigured){
+        throw new Error("Serviciul de procesare nu este configurat.");
+    }
+
+    const {data: {session}} = await supabase.auth.getSession();
+    const headers = {"Content-Type": "application/json"};
+    if(session?.access_token) headers.Authorization = `Bearer ${session.access_token}`;
+
+    let response;
+    try {
+        response = await fetch(
+            `${PIPELINE_URL.replace(/\/+$/, "")}/events/${eventId}/evolution`,
+            {
+                method: "POST",
+                headers,
+                body: JSON.stringify({first_layer_id: firstLayerId, second_layer_id: secondLayerId}),
+                signal: AbortSignal.timeout(60000),
+            }
+        );
+    } catch {
+        throw new Error("Serviciul de procesare nu a răspuns. Încearcă din nou.");
+    }
+
+    if(!response.ok){
+        const body = await response.json().catch(() => null);
+        throw new Error(typeof body?.detail === "string" ? body.detail : `Serviciul de procesare a răspuns cu eroarea ${response.status}.`);
+    }
+
+    return response.json();
+}
