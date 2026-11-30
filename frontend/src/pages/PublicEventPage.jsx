@@ -76,7 +76,8 @@ function EventPage({ slug, processingError }){
 
     return {
         roadsLayer:
-            available.find((layer) => layer.layer_type === "roads") ?? null,
+            products.some(p => p.source === "osm" && p.layer_type === "roads" && p.storage_path) ? null :
+            available.find((layer) => layer.layer_type === "roads" && layer.source === "osm") ?? null,
 
         emsLayers: available
             .filter((layer) => layer.layer_type === "ems_reference")
@@ -86,11 +87,12 @@ function EventPage({ slug, processingError }){
             (layer) => layer.kind === "image" && layer.bounds
         ),
     };
-}, [event]);
+}, [event, products]);
 
     const mapProducts = useMemo(() => [
         ...(event?.event_layers ?? []).filter(l => l.kind === "geojson" && l.status === "available" &&
-            ["sentinel1","sentinel2"].includes(String(l.source).toLowerCase().replace(/[-_ ]/g,"")) && l.storage_path),
+            (["sentinel1","sentinel2"].includes(String(l.source).toLowerCase().replace(/[-_ ]/g,"")) ||
+             (l.source === "osm" && l.layer_type === "buildings" && !products.some(p => p.source === "osm" && p.layer_type === "buildings" && p.storage_path))) && l.storage_path),
         ...products.filter(p => p.storage_path && (p.format === "geojson" || ((p.format === "png" || p.preview_path) && p.bounds)))
     ], [event, products]);
     if(loading){
@@ -166,7 +168,7 @@ function EventPage({ slug, processingError }){
                 {event.visibility === "private" && membership?.company_id === event.company_id && membership?.profile_complete &&
                     <EventPropertyAnalysis event={event} onMarkers={setPropertyMarkers}/>}
                 {products.length > 0 && <details className="card">
-                    <summary>Produse Sentinel suplimentare ({products.length})</summary>
+                    <summary>Produse satelitare și cartografice ({products.length})</summary>
                     <ul className="grid gap-3 mt-3">{products.map((p,i) => <ProductFile key={p.storage_path ?? i} product={p}/>)}</ul>
                 </details>}
                 <section className="card">

@@ -205,7 +205,7 @@ def run_event_pipeline(event_id: str, run_id: str) -> None:
                     default_bounds=aoi_bounds,
                 )
                 print(f"[EXPORT] run={run_id} source={res.get('source')} saved={saved}", flush=True)
-        publish_products(event_id, run_id, s1_result, s2_result)
+        publish_products(event_id, run_id, s1_result, s2_result, osm_result)
         final_status = _compute_overall_status(source_status)
         update_pipeline_run(run_id, status=final_status, source_status=source_status)
 

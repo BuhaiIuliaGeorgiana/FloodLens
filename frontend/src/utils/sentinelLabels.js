@@ -25,5 +25,5 @@ export function layerLabel(layer) {
     const date = layer.acquired_at ? String(layer.acquired_at).replace(" ", "T") : "";
     const utc = date && new Date(/Z$|[+-]\d\d:\d\d$/.test(date) ? date : date+"Z");
     const time = utc && Number.isFinite(utc.getTime()) ? utc.toISOString().slice(0,16).replace("T"," ")+" UTC" : "";
-    return [sensor,name,band,time || periodLabel(layer.period)].filter(Boolean).join(" · ");
+    return [sensor,name,band,source === "osm" ? layer.attribution : time || periodLabel(layer.period)].filter(Boolean).join(" · ");
 }

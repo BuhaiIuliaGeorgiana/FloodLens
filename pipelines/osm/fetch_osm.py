@@ -1,6 +1,9 @@
 import json
 from pathlib import Path
 
+from shapely.geometry import box
+
+from .online import online_features
 from . import config
 from .geo_utils import event_polygon, polygon_hash, write_geojson, make_file
 from .sources import read_osm_roads, read_ms_buildings
@@ -26,14 +29,28 @@ def fetch_osm(event, output_dir):
 
     # roads: clip the lines to the polygon (cut at the edge)
     import geopandas as gpd
-    roads = read_osm_roads(bbox)
+    demo = config.ROOT / "data" / "osm"
+    stats = demo / "stats.json"
+    if (config.GEOFABRIK_DIR / "gis_osm_roads_free_1.shp").is_file():
+        roads = read_osm_roads(bbox)
+        buildings = read_ms_buildings(bbox)
+        source = "Geofabrik / Microsoft"
+    elif (stats.is_file() and (demo / "pechea_roads.geojson").is_file()
+          and (demo / "pechea_buildings.geojson").is_file()
+          and box(*json.loads(stats.read_text())["aoi_box_wsen"]).covers(poly)):
+        roads = gpd.read_file(demo / "pechea_roads.geojson", bbox=bbox)
+        buildings = gpd.read_file(demo / "pechea_buildings.geojson", bbox=bbox)
+        source = "Pechea: OpenStreetMap / Microsoft"
+    else:
+        roads, buildings = online_features(bbox)
+        source = "OpenStreetMap / Overpass"
+
     roads = gpd.clip(roads, poly, keep_geom_type=True) if len(roads) else roads
     if len(roads):
         roads = roads[roads.geom_type.isin(["LineString", "MultiLineString"])].copy()
         roads["is_real_road"] = roads["fclass"].isin(config.REAL_ROADS)
 
     # buildings: keep WHOLE footprints that touch the polygon (do not cut houses in half)
-    buildings = read_ms_buildings(bbox)
     if len(buildings):
         buildings = buildings[buildings.intersects(poly)].copy().reset_index(drop=True)
         buildings["building_id"] = buildings.index
@@ -45,7 +62,8 @@ def fetch_osm(event, output_dir):
         "polygon_hash": sig,
         "buildings": int(len(buildings)),
         "roads": int(len(roads)),
-        "osm_snapshot_note": "OSM data is the Geofabrik snapshot on the server, not the flood date.",
+        "source": source,
+        "osm_snapshot_note": "Cartografie de referință; data ei poate diferi de data inundației.",
     }
     meta_path.write_text(json.dumps(meta, indent=2))
     return _result(b_path, r_path, meta, bbox, cached=False, b=buildings, r=roads)
@@ -55,6 +73,7 @@ def _result(b_path, r_path, meta, bbox, cached, b=None, r=None):
     return {
         "status": "ready",
         "cached": cached,
+        "attribution": meta.get("source", "Geofabrik / Microsoft"),
         "buildings": str(b_path),
         "roads": str(r_path),
         "counts": {"buildings": meta["buildings"], "roads": meta["roads"]},
