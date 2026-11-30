@@ -84,6 +84,16 @@ def _run_safely(name: str, fn, event: dict, output_dir: str, source_status: dict
         res["status"] = normalized
         res.setdefault("source", name)
         source_status[name] = normalized
+        if normalized != "ready":
+            reason = res.get("reason") or res.get("message")
+            print(f"[{name} {normalized}] run={run_id}: {reason or 'No source details returned'}", flush=True)
+        for observation in res.get("observations") or []:
+            if observation.get("status") in {"failed", "waiting_for_data", "partial"}:
+                print(
+                    f"[{name} observation] run={run_id} "
+                    f"id={observation.get('observation_id')}: {observation.get('reason')}",
+                    flush=True,
+                )
         return res
     except Exception as error:
         print(f"[{name} FAILED] {error}")
@@ -143,26 +153,37 @@ def run_event_pipeline(event_id: str, run_id: str) -> None:
         out_dir = str(OUTPUT_DIR / event["slug"] / run_id)
         source_status: dict[str, str] = {}
 
+        ee_error = None
         try:
             import ee
             import google.auth
 
+            project = os.environ["EE_PROJECT"]
             credentials, _ = google.auth.default(
                 scopes=["https://www.googleapis.com/auth/earthengine"]
             )
-            ee.Initialize(credentials=credentials, project=os.environ["EE_PROJECT"])
-            print("[EE] Inițializare reușită", flush=True)
+            ee.Initialize(credentials=credentials, project=project)
+            print(f"[EE] Inițializare reușită run={run_id}", flush=True)
         except Exception as exc:
-            print(f"[EE init skipped] {exc}")
+            ee_error = f"{type(exc).__name__}: {exc}"
+            print(f"[EE FAILED] run={run_id}: {ee_error}", flush=True)
 
         s2_event = {
             **event,
             "geometry_type": event["aoi"].get("type", "Polygon"),
             "geometry": event["aoi"].get("coordinates"),
+            "earth_engine_initialized": ee_error is None,
         }
         
-        s1_result = _run_safely("sentinel1", process_sentinel1, event, out_dir, source_status, run_id)
-        s2_result = _run_safely("sentinel2", process_sentinel2, s2_event, out_dir, source_status, run_id)
+        if ee_error is None:
+            s1_result = _run_safely("sentinel1", process_sentinel1, event, out_dir, source_status, run_id)
+            s2_result = _run_safely("sentinel2", process_sentinel2, s2_event, out_dir, source_status, run_id)
+        else:
+            source_status.update(sentinel1="failed", sentinel2="failed")
+            s1_result, s2_result = (
+                {"source": source, "status": "failed", "reason": ee_error, "observations": []}
+                for source in ("sentinel1", "sentinel2")
+            )
         osm_result = _run_safely("osm", fetch_osm, event, out_dir, source_status, run_id)
 
 
@@ -172,13 +193,14 @@ def run_event_pipeline(event_id: str, run_id: str) -> None:
         exposure_results = _run_exposure(event, all_observations, osm_result, out_dir, source_status, run_id)
         for res in [s1_result, s2_result, osm_result, *exposure_results]:
             if res:
-                export_results(
+                saved = export_results(
                     event_id,
                     run_id,
                     event["slug"],
                     res,
                     default_bounds=aoi_bounds,
                 )
+                print(f"[EXPORT] run={run_id} source={res.get('source')} saved={saved}", flush=True)
         final_status = _compute_overall_status(source_status)
         update_pipeline_run(run_id, status=final_status, source_status=source_status)
 
