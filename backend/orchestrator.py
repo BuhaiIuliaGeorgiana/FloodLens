@@ -7,6 +7,7 @@ from shapely.geometry import shape
 
 from .config import OUTPUT_DIR
 from .exporter import export_results
+from .sentinel_products import publish_products
 from .source_details import save_sentinel_details
 from .supabase_client import get_event, update_pipeline_run
 
@@ -219,6 +220,7 @@ def run_event_pipeline(event_id: str, run_id: str) -> None:
                     default_bounds=aoi_bounds,
                 )
                 print(f"[EXPORT] run={run_id} source={res.get('source')} saved={saved}", flush=True)
+        publish_products(event_id, run_id, s1_result, s2_result)
         final_status = _compute_overall_status(source_status)
         update_pipeline_run(run_id, status=final_status, source_status=source_status)
 

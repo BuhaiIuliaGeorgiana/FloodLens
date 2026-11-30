@@ -1,3 +1,5 @@
+import SentinelMapLayer from "./SentinelMapLayer";
+import { layerLabel } from "../utils/sentinelLabels";
 import { CircleMarker, Popup } from "react-leaflet";
 import { addressOf } from "../services/propertyService";
 import { useState, useEffect } from "react";
@@ -11,7 +13,6 @@ import {
 
 import { supabase } from "../config/supabase";
 import { polygonLeafletBounds } from "../utils/geo";
-import { imageLabel } from "../utils/mapLayers.mjs";
 import "leaflet/dist/leaflet.css";
 
 // Used only when an event has no zone saved
@@ -78,7 +79,10 @@ function bindFloodPopup(feature, leafletLayer){
         leafletLayer.bindPopup(popup);
     }
 }
-function EventMap({ aoi, roadsLayer, emsLayers, imageLayers = [], properties = [] }){
+function EventMap({ aoi, roadsLayer, emsLayers, imageLayers = [], mapProducts = [], properties = [] }){
+    const [selection,setSelection] = useState("");
+    const [productError,setProductError] = useState("");
+    const current = mapProducts.find(p => p.storage_path === selection);
     const [roads,setRoads] = useState(null);
     const [floods,setFloods] = useState([]);
     const [loading,setLoading] = useState(true);
@@ -153,6 +157,13 @@ function EventMap({ aoi, roadsLayer, emsLayers, imageLayers = [], properties = [
             )}
             </div>
 
+            {mapProducts.length > 0 && <label className="field mb-3">Strat Sentinel de analiză
+                <select value={current ? selection : ""} onChange={e => {setSelection(e.target.value); setProductError("");}}>
+                    <option value="">Alege un strat</option>
+                    {mapProducts.map(p => <option key={p.storage_path} value={p.storage_path}>{layerLabel(p)}</option>)}
+                </select>
+            </label>}
+            {current && productError && <p role="alert">{productError}</p>}
             <div className="overflow-hidden rounded-xl border border-line">
 
             <MapContainer
@@ -205,7 +216,7 @@ function EventMap({ aoi, roadsLayer, emsLayers, imageLayers = [], properties = [
                         return(
                             <LayersControl.Overlay
                                 key={layer.id}
-                                name={imageLabel(layer, formatDate)}
+                                name={layerLabel(layer).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")}
                             >
                                 <ImageOverlay
                                     url={data.publicUrl}
@@ -254,6 +265,7 @@ function EventMap({ aoi, roadsLayer, emsLayers, imageLayers = [], properties = [
                     ))}
 
                 </LayersControl>
+                {current && <SentinelMapLayer key={current.storage_path} layer={current} onError={setProductError}/>}
                 {properties.filter(property => property.latitude != null && property.longitude != null).map(property => (
                     <CircleMarker key={property.id} center={[property.latitude, property.longitude]} radius={7}
                         pathOptions={{ color: property.status === "Potențial afectată" ? "#b91c1c" : "#0f766e" }}>

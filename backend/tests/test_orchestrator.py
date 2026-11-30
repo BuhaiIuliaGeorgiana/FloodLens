@@ -27,6 +27,7 @@ def test_sources_run_concurrently_and_statuses_are_kept(monkeypatch, tmp_path):
     monkeypatch.setattr(orchestrator, "fetch_osm", source("osm", "failed"))
     monkeypatch.setattr(orchestrator, "get_event", lambda event_id: EVENT)
     monkeypatch.setattr(orchestrator, "export_results", lambda *args, **kwargs: 0)
+    monkeypatch.setattr(orchestrator, "publish_products", lambda *args, **kwargs: None)
     saved = []
     monkeypatch.setattr(orchestrator, "save_sentinel_details", lambda run_id, *results: saved.append(results))
     monkeypatch.setattr(orchestrator, "update_pipeline_run", lambda run_id, **kwargs: updates.append(kwargs))
