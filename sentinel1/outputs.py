@@ -22,6 +22,31 @@ def geographic_bounds(grid):
                 *array_bounds(grid["height"], grid["width"], grid["transform"]), densify_pts=21))
 
 
+def export_water_reference(folder, grid, water):
+    """Salvam o singura referinta comuna pentru toate observatiile."""
+    if not water['report']['requested']:
+        return []
+    folder.mkdir(parents=True, exist_ok=True)
+    values = np.where(np.isfinite(water['values']), water['values'], 0).astype('uint8')
+    values[~grid['inside']] = 255
+    layers = []
+    for kind, data, legend in (
+        ('water_reference', values, {0:'unknown', 1:'non_water', 2:'seasonal_or_monthly_proxy', 3:'permanent_or_monthly_proxy', 255:'outside_aoi'}),
+        ('water_reference_source', water['source'], water['report']['source_codes']),
+    ):
+        path = folder / f'{kind}.tif'
+        with rasterio.open(path, 'w', driver='GTiff', width=grid['width'], height=grid['height'],
+                           count=1, dtype='uint8', crs=grid['crs'], transform=grid['transform'],
+                           nodata=255, compress='deflate') as dst:
+            dst.write(data, 1)
+            dst.update_tags(classes=json.dumps(legend), reference_year=water['report']['reference_year'],
+                            interpretation='Historical screening reference, not event flooding')
+        layers.append({'layer_type':kind, 'format':'geotiff', 'local_path':str(path.resolve()),
+                       'bounds':geographic_bounds(grid), 'bounds_crs':'EPSG:4326', 'crs':grid['crs'],
+                       'reference_year':water['report']['reference_year'], 'classes':legend})
+    return layers
+
+
 def read_shadow(path, grid):
     # Masca trebuie sa fie deja aliniata si specifica trecerii radar.
     with rasterio.open(path) as src:

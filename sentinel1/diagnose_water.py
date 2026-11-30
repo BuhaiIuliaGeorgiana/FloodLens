@@ -4,32 +4,14 @@ import json
 from pathlib import Path
 import ee
 from .core import validate, make_grid
-from .earth_engine import WATER_ASSET
+from .water_reference import load_water_reference
 
 
 def diagnose_water(event):
     dates, options = validate(event)
     grid = make_grid(event, options['max_pixels'])
-    year = min(int(dates['event_start'][:4]) - 1, 2021)
-    region = ee.Geometry(event['aoi'], proj='EPSG:4326', geodesic=False)
-    collection = ee.ImageCollection(WATER_ASSET).filter(ee.Filter.eq('year', year))
-    size = collection.size().getInfo()
-    report = {'asset': WATER_ASSET, 'year': year, 'images': size}
-    if not size:
-        return {**report, 'reason': 'No image for this reference year'}
-    water = ee.Image(collection.first()).select('waterClass')
-    report['image_id'] = water.id().getInfo()
-    report['native_projection'] = water.projection().getInfo()
-    # -9999 inseamna mascat; clasa 0 inseamna fara date in produs.
-    report['native_class_histogram'] = water.unmask(-9999, False).reduceRegion(
-        reducer=ee.Reducer.frequencyHistogram(), geometry=region,
-        crs=water.projection(), scale=30, maxPixels=options['max_pixels'] * 2,
-    ).getInfo()
-    report['grid_class_histogram'] = water.unmask(-9999, False).reduceRegion(
-        reducer=ee.Reducer.frequencyHistogram(), geometry=region,
-        crs=grid['crs'], crsTransform=list(grid['transform'])[:6],
-        maxPixels=options['max_pixels'] * 2,
-    ).getInfo()
+    options['water_reference_year'] = min(int(dates['event_start'][:4]) - 1, 2021)
+    report = load_water_reference(event, grid, options)['report']
     report['note'] = 'Counts differ with pixel spacing. Compare class presence and missing fractions, not raw totals.'
     return report
 

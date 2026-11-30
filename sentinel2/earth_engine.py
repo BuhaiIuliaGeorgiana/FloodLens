@@ -1,23 +1,14 @@
-import ee
+import os
 from typing import Optional
 
+import ee
+
+
 def init_earth_engine(project_id: Optional[str] = None) -> None:
-    """
-    Initializes Google Earth Engine.
-    Passes project_id if provided, otherwise attempts default initialization.
-    """
-    try:
-        if project_id:
-            ee.Initialize(project=project_id)
-        else:
-            ee.Initialize()
-    except Exception:
-        # Prompt authentication if initialization fails
-        ee.Authenticate()
-        if project_id:
-            ee.Initialize(project=project_id)
-        else:
-            ee.Initialize()
+    """Inițializează Earth Engine. Autentificarea locală se face înainte de rulare."""
+    project = project_id or os.getenv("EE_PROJECT")
+    ee.Initialize(project=project)
+
 
 def search_s2_scenes(
     aoi: ee.Geometry, 

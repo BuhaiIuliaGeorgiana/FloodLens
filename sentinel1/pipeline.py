@@ -8,9 +8,9 @@ import numpy as np
 from . import earth_engine as backend
 from .core import validate, make_grid, group_observations, comparison_key, utc
 from .comparison import load_context, analyze_band, compare_masks
-from .outputs import write_json, read_shadow, export_observation, export_context_layers
+from .outputs import write_json, read_shadow, export_observation, export_context_layers, export_water_reference
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 LIMITATIONS = [
     "Experimental open-water change detector; thresholds are not validated universally.",
     "Urban flooding and water beneath vegetation can be missed; bright double-bounce flooding is not detected.",
@@ -23,10 +23,12 @@ LIMITATIONS = [
 
 def process_sentinel1(event: dict, output_dir: str) -> dict:
     """Genereaza fisiere locale. Nu autentifica si nu incarca in Supabase."""
-    result = {"event_id": event.get("event_id"), "source": "sentinel1", "status": "failed",
+    result = {"event_id": event.get("event_id") if isinstance(event, dict) else None, "source": "sentinel1", "status": "failed",
               "reason": None, "observations": [], "pipeline_version": VERSION,
               "processed_at": datetime.now(timezone.utc).isoformat(), "warnings": []}
     try:
+        if not isinstance(event, dict):
+            raise ValueError("event must be a dictionary")
         dates, options = validate(event)
         grid = make_grid(event, options["max_pixels"])
         # Alegem un an complet anterior evenimentului.
@@ -78,6 +80,10 @@ def process_sentinel1(event: dict, output_dir: str) -> dict:
                 if context is None:
                     context = load_context(event, dates, grid, options)
                     result["configuration"]["landcover"] = context["landcover_info"]
+                    result["water_reference"] = context["water"]["report"]
+                    result["water_diagnostics_path"] = str(root / "water_diagnostics.json")
+                    write_json(result["water_diagnostics_path"], result["water_reference"])
+                    context["water_layers"] = export_water_reference(root / "reference", grid, context["water"])
                 shadow_path = options["shadow_masks"].get(obs["observation_id"])
                 shadow = read_shadow(shadow_path, grid) if shadow_path else None
                 primary = analyze_band(event, obs, baseline, grid, context, options, options["band"], shadow)
@@ -103,6 +109,7 @@ def process_sentinel1(event: dict, output_dir: str) -> dict:
                         "potential_flood_pixel_count": int((bundle["mask"] == 1).sum())}
                     for band, bundle in bands.items()}
                 item["quality"]["landcover"] = context["landcover_info"]
+                item["quality"]["water_reference"] = context["water"]["report"]
                 water_valid = grid["inside"] & np.isfinite(stack[5]) & np.isin(stack[5], [1, 2, 3])
                 water_available = bool(water_valid.any())
                 water_missing = bool((grid["inside"] & ~water_valid).any())
@@ -124,6 +131,10 @@ def process_sentinel1(event: dict, output_dir: str) -> dict:
                 }
                 coverage = float(100 * valid.sum() / grid["inside"].sum())
                 issues = []
+                if context["water"]["report"]["fallback_pixel_count"]:
+                    issues.append("Some historical water classes use a 12-observed-month proxy; inspect water_reference_source.tif. This is not the official yearly classification.")
+                if context["water"]["report"]["errors"]:
+                    issues.extend(context["water"]["report"]["errors"])
                 if band_error:
                     issues.append(band_error)
                 if comparison is not None and comparison[3]["status"] == "unavailable":
@@ -185,6 +196,7 @@ def process_sentinel1(event: dict, output_dir: str) -> dict:
                             layer.update(band=band, primary=False)
                         item["layers"].extend(extra)
                 item["layers"].extend(export_context_layers(folder, grid, obs, context["limitations"], context["landcover_info"], comparison))
+                item["layers"].extend(context["water_layers"])
                 item["metadata_path"] = str(folder / "metadata.json")
                 write_json(item["metadata_path"], {**item, "configuration": result["configuration"],
                                                    "analysis_grid": result["analysis_grid"], "pipeline_version": VERSION})

@@ -1,0 +1,1824 @@
+{
+  "event_id": "pechea-validation-example",
+  "source": "sentinel1",
+  "status": "partial",
+  "reason": "Some observations have incomplete coverage, missing safeguards, or failed processing; inspect observation reasons.",
+  "observations": [
+    {
+      "observation_id": "s1_A_55656_445357",
+      "acquired_at": "2024-09-14T04:21:50.000000Z",
+      "scene_ids": [
+        "COPERNICUS/S1_GRD/S1A_IW_GRDH_1SDV_20240914T042150_20240914T042215_055656_06CBAD_ACFC"
+      ],
+      "baseline_scene_ids": [
+        "COPERNICUS/S1_GRD/S1A_IW_GRDH_1SDV_20240809T042149_20240809T042214_055131_06B7E6_6EFA",
+        "COPERNICUS/S1_GRD/S1A_IW_GRDH_1SDV_20240821T042150_20240821T042215_055306_06BE43_3D37",
+        "COPERNICUS/S1_GRD/S1A_IW_GRDH_1SDV_20240902T042150_20240902T042215_055481_06C4C3_F4DF"
+      ],
+      "scene_acquisitions": [
+        {
+          "scene_id": "COPERNICUS/S1_GRD/S1A_IW_GRDH_1SDV_20240914T042150_20240914T042215_055656_06CBAD_ACFC",
+          "acquired_at": "2024-09-14T04:21:50.000000Z"
+        }
+      ],
+      "baseline_acquisitions": [
+        {
+          "observation_id": "s1_A_55131_440294",
+          "acquired_at": "2024-08-09T04:21:49.000000Z"
+        },
+        {
+          "observation_id": "s1_A_55306_441923",
+          "acquired_at": "2024-08-21T04:21:50.000000Z"
+        },
+        {
+          "observation_id": "s1_A_55481_443587",
+          "acquired_at": "2024-09-02T04:21:50.000000Z"
+        }
+      ],
+      "discarded_duplicate_scene_ids": [],
+      "comparison": {
+        "mode": "IW",
+        "relative_orbit": 109,
+        "direction": "DESCENDING",
+        "polarizations": [
+          "VH",
+          "VV"
+        ],
+        "platform": "A"
+      },
+      "layers": [
+        {
+          "layer_type": "flood_mask",
+          "format": "geotiff",
+          "local_path": "C:\\Users\\iulia\\Desktop\\ROSPIN\\RospinSoftware\\outputs\\sentinel1_demo\\0f9e05a55e2b334f\\e4b835176c78421b98b47fef1eff1062\\s1_A_55656_445357\\flood_mask.tif",
+          "bounds": [
+            27.738566084436947,
+            45.57915353157023,
+            27.86161125403158,
+            45.6808957264889
+          ],
+          "crs": "EPSG:32635",
+          "bounds_crs": "EPSG:4326",
+          "band": "VV",
+          "primary": true
+        },
+        {
+          "layer_type": "flood_mask_raw",
+          "format": "geotiff",
+          "local_path": "C:\\Users\\iulia\\Desktop\\ROSPIN\\RospinSoftware\\outputs\\sentinel1_demo\\0f9e05a55e2b334f\\e4b835176c78421b98b47fef1eff1062\\s1_A_55656_445357\\flood_mask_raw.tif",
+          "bounds": [
+            27.738566084436947,
+            45.57915353157023,
+            27.86161125403158,
+            45.6808957264889
+          ],
+          "crs": "EPSG:32635",
+          "bounds_crs": "EPSG:4326",
+          "band": "VV",
+          "primary": true
+        },
+        {
+          "layer_type": "quality_flags",
+          "format": "geotiff",
+          "local_path": "C:\\Users\\iulia\\Desktop\\ROSPIN\\RospinSoftware\\outputs\\sentinel1_demo\\0f9e05a55e2b334f\\e4b835176c78421b98b47fef1eff1062\\s1_A_55656_445357\\quality_flags.tif",
+          "bounds": [
+            27.738566084436947,
+            45.57915353157023,
+            27.86161125403158,
+            45.6808957264889
+          ],
+          "crs": "EPSG:32635",
+          "bounds_crs": "EPSG:4326",
+          "band": "VV",
+          "primary": true
+        },
+        {
+          "layer_type": "flood_extent",
+          "format": "geojson",
+          "local_path": "C:\\Users\\iulia\\Desktop\\ROSPIN\\RospinSoftware\\outputs\\sentinel1_demo\\0f9e05a55e2b334f\\e4b835176c78421b98b47fef1eff1062\\s1_A_55656_445357\\flood_extent.geojson",
+          "bounds": [
+            27.738566084436947,
+            45.57915353157023,
+            27.86161125403158,
+            45.6808957264889
+          ],
+          "crs": "EPSG:4326",
+          "bounds_crs": "EPSG:4326",
+          "band": "VV",
+          "primary": true
+        },
+        {
+          "layer_type": "valid_coverage",
+          "format": "geojson",
+          "local_path": "C:\\Users\\iulia\\Desktop\\ROSPIN\\RospinSoftware\\outputs\\sentinel1_demo\\0f9e05a55e2b334f\\e4b835176c78421b98b47fef1eff1062\\s1_A_55656_445357\\valid_coverage.geojson",
+          "bounds": [
+            27.738566084436947,
+            45.57915353157023,
+            27.86161125403158,
+            45.6808957264889
+          ],
+          "crs": "EPSG:4326",
+          "bounds_crs": "EPSG:4326",
+          "band": "VV",
+          "primary": true
+        },
+        {
+          "layer_type": "satellite_image",
+          "format": "png",
+          "local_path": "C:\\Users\\iulia\\Desktop\\ROSPIN\\RospinSoftware\\outputs\\sentinel1_demo\\0f9e05a55e2b334f\\e4b835176c78421b98b47fef1eff1062\\s1_A_55656_445357\\radar_vv.png",
+          "bounds": [
+            27.738566084436947,
+            45.57915353157023,
+            27.86161125403158,
+            45.68089572648889
+          ],
+          "crs": "EPSG:3857",
+          "bounds_crs": "EPSG:4326",
+          "band": "VV",
+          "display_range_db": [
+            -25,
+            0
+          ],
+          "primary": true
+        },
+        {
+          "layer_type": "flood_mask",
+          "format": "geotiff",
+          "local_path": "C:\\Users\\iulia\\Desktop\\ROSPIN\\RospinSoftware\\outputs\\sentinel1_demo\\0f9e05a55e2b334f\\e4b835176c78421b98b47fef1eff1062\\s1_A_55656_445357\\vh\\flood_mask.tif",
+          "bounds": [
+            27.738566084436947,
+            45.57915353157023,
+            27.86161125403158,
+            45.6808957264889
+          ],
+          "crs": "EPSG:32635",
+          "bounds_crs": "EPSG:4326",
+          "band": "VH",
+          "primary": false
+        },
+        {
+          "layer_type": "flood_mask_raw",
+          "format": "geotiff",
+          "local_path": "C:\\Users\\iulia\\Desktop\\ROSPIN\\RospinSoftware\\outputs\\sentinel1_demo\\0f9e05a55e2b334f\\e4b835176c78421b98b47fef1eff1062\\s1_A_55656_445357\\vh\\flood_mask_raw.tif",
+          "bounds": [
+            27.738566084436947,
+            45.57915353157023,
+            27.86161125403158,
+            45.6808957264889
+          ],
+          "crs": "EPSG:32635",
+          "bounds_crs": "EPSG:4326",
+          "band": "VH",
+          "primary": false
+        },
+        {
+          "layer_type": "quality_flags",
+          "format": "geotiff",
+          "local_path": "C:\\Users\\iulia\\Desktop\\ROSPIN\\RospinSoftware\\outputs\\sentinel1_demo\\0f9e05a55e2b334f\\e4b835176c78421b98b47fef1eff1062\\s1_A_55656_445357\\vh\\quality_flags.tif",
+          "bounds": [
+            27.738566084436947,
+            45.57915353157023,
+            27.86161125403158,
+            45.6808957264889
+          ],
+          "crs": "EPSG:32635",
+          "bounds_crs": "EPSG:4326",
+          "band": "VH",
+          "primary": false
+        },
+        {
+          "layer_type": "flood_extent",
+          "format": "geojson",
+          "local_path": "C:\\Users\\iulia\\Desktop\\ROSPIN\\RospinSoftware\\outputs\\sentinel1_demo\\0f9e05a55e2b334f\\e4b835176c78421b98b47fef1eff1062\\s1_A_55656_445357\\vh\\flood_extent.geojson",
+          "bounds": [
+            27.738566084436947,
+            45.57915353157023,
+            27.86161125403158,
+            45.6808957264889
+          ],
+          "crs": "EPSG:4326",
+          "bounds_crs": "EPSG:4326",
+          "band": "VH",
+          "primary": false
+        },
+        {
+          "layer_type": "valid_coverage",
+          "format": "geojson",
+          "local_path": "C:\\Users\\iulia\\Desktop\\ROSPIN\\RospinSoftware\\outputs\\sentinel1_demo\\0f9e05a55e2b334f\\e4b835176c78421b98b47fef1eff1062\\s1_A_55656_445357\\vh\\valid_coverage.geojson",
+          "bounds": [
+            27.738566084436947,
+            45.57915353157023,
+            27.86161125403158,
+            45.6808957264889
+          ],
+          "crs": "EPSG:4326",
+          "bounds_crs": "EPSG:4326",
+          "band": "VH",
+          "primary": false
+        },
+        {
+          "layer_type": "satellite_image",
+          "format": "png",
+          "local_path": "C:\\Users\\iulia\\Desktop\\ROSPIN\\RospinSoftware\\outputs\\sentinel1_demo\\0f9e05a55e2b334f\\e4b835176c78421b98b47fef1eff1062\\s1_A_55656_445357\\vh\\radar_vh.png",
+          "bounds": [
+            27.738566084436947,
+            45.57915353157023,
+            27.86161125403158,
+            45.68089572648889
+          ],
+          "crs": "EPSG:3857",
+          "bounds_crs": "EPSG:4326",
+          "band": "VH",
+          "display_range_db": [
+            -30,
+            -5
+          ],
+          "primary": false
+        },
+        {
+          "layer_type": "landcover_limitations",
+          "format": "geotiff",
+          "local_path": "C:\\Users\\iulia\\Desktop\\ROSPIN\\RospinSoftware\\outputs\\sentinel1_demo\\0f9e05a55e2b334f\\e4b835176c78421b98b47fef1eff1062\\s1_A_55656_445357\\landcover_limitations.tif",
+          "bounds": [
+            27.738566084436947,
+            45.57915353157023,
+            27.86161125403158,
+            45.6808957264889
+          ],
+          "bounds_crs": "EPSG:4326",
+          "crs": "EPSG:32635",
+          "classes": {
+            "0": "other_mapped_landcover_not_a_reliability_guarantee",
+            "1": "built_up_detection_limited",
+            "2": "vegetated_detection_limited",
+            "3": "landcover_unknown",
+            "255": "outside_aoi"
+          }
+        },
+        {
+          "layer_type": "landcover_limitations",
+          "format": "geojson",
+          "local_path": "C:\\Users\\iulia\\Desktop\\ROSPIN\\RospinSoftware\\outputs\\sentinel1_demo\\0f9e05a55e2b334f\\e4b835176c78421b98b47fef1eff1062\\s1_A_55656_445357\\landcover_limitations.geojson",
+          "bounds": [
+            27.738566084436947,
+            45.57915353157023,
+            27.86161125403158,
+            45.6808957264889
+          ],
+          "bounds_crs": "EPSG:4326",
+          "crs": "EPSG:4326",
+          "reference_year": 2021
+        },
+        {
+          "layer_type": "polarization_comparison",
+          "format": "geotiff",
+          "local_path": "C:\\Users\\iulia\\Desktop\\ROSPIN\\RospinSoftware\\outputs\\sentinel1_demo\\0f9e05a55e2b334f\\e4b835176c78421b98b47fef1eff1062\\s1_A_55656_445357\\polarization_comparison.tif",
+          "bounds": [
+            27.738566084436947,
+            45.57915353157023,
+            27.86161125403158,
+            45.6808957264889
+          ],
+          "bounds_crs": "EPSG:4326",
+          "crs": "EPSG:32635",
+          "classes": {
+            "0": "neither",
+            "1": "VV_only",
+            "2": "VH_only",
+            "3": "both",
+            "255": "unknown_or_excluded"
+          }
+        },
+        {
+          "layer_type": "flood_mask_agreement",
+          "format": "geotiff",
+          "local_path": "C:\\Users\\iulia\\Desktop\\ROSPIN\\RospinSoftware\\outputs\\sentinel1_demo\\0f9e05a55e2b334f\\e4b835176c78421b98b47fef1eff1062\\s1_A_55656_445357\\flood_mask_agreement.tif",
+          "bounds": [
+            27.738566084436947,
+            45.57915353157023,
+            27.86161125403158,
+            45.6808957264889
+          ],
+          "bounds_crs": "EPSG:4326",
+          "crs": "EPSG:32635",
+          "classes": {
+            "0": "no_joint_detection",
+            "1": "both_bands_potential_flood",
+            "255": "unknown_or_excluded"
+          }
+        },
+        {
+          "layer_type": "flood_extent_agreement",
+          "format": "geojson",
+          "local_path": "C:\\Users\\iulia\\Desktop\\ROSPIN\\RospinSoftware\\outputs\\sentinel1_demo\\0f9e05a55e2b334f\\e4b835176c78421b98b47fef1eff1062\\s1_A_55656_445357\\flood_extent_agreement.geojson",
+          "bounds": [
+            27.738566084436947,
+            45.57915353157023,
+            27.86161125403158,
+            45.6808957264889
+          ],
+          "bounds_crs": "EPSG:4326",
+          "crs": "EPSG:4326",
+          "combination": "VV_AND_VH"
+        },
+        {
+          "layer_type": "comparison_valid_coverage",
+          "format": "geojson",
+          "local_path": "C:\\Users\\iulia\\Desktop\\ROSPIN\\RospinSoftware\\outputs\\sentinel1_demo\\0f9e05a55e2b334f\\e4b835176c78421b98b47fef1eff1062\\s1_A_55656_445357\\comparison_valid_coverage.geojson",
+          "bounds": [
+            27.738566084436947,
+            45.57915353157023,
+            27.86161125403158,
+            45.6808957264889
+          ],
+          "bounds_crs": "EPSG:4326",
+          "crs": "EPSG:4326",
+          "combination": "VV_AND_VH"
+        },
+        {
+          "layer_type": "water_reference",
+          "format": "geotiff",
+          "local_path": "C:\\Users\\iulia\\Desktop\\ROSPIN\\RospinSoftware\\outputs\\sentinel1_demo\\0f9e05a55e2b334f\\e4b835176c78421b98b47fef1eff1062\\reference\\water_reference.tif",
+          "bounds": [
+            27.738566084436947,
+            45.57915353157023,
+            27.86161125403158,
+            45.6808957264889
+          ],
+          "bounds_crs": "EPSG:4326",
+          "crs": "EPSG:32635",
+          "reference_year": 2021,
+          "classes": {
+            "0": "unknown",
+            "1": "non_water",
+            "2": "seasonal_or_monthly_proxy",
+            "3": "permanent_or_monthly_proxy",
+            "255": "outside_aoi"
+          }
+        },
+        {
+          "layer_type": "water_reference_source",
+          "format": "geotiff",
+          "local_path": "C:\\Users\\iulia\\Desktop\\ROSPIN\\RospinSoftware\\outputs\\sentinel1_demo\\0f9e05a55e2b334f\\e4b835176c78421b98b47fef1eff1062\\reference\\water_reference_source.tif",
+          "bounds": [
+            27.738566084436947,
+            45.57915353157023,
+            27.86161125403158,
+            45.6808957264889
+          ],
+          "bounds_crs": "EPSG:4326",
+          "crs": "EPSG:32635",
+          "reference_year": 2021,
+          "classes": {
+            "0": "unknown_reference",
+            "1": "JRC_yearly_class",
+            "2": "derived_from_12_observed_months",
+            "255": "outside_aoi"
+          }
+        }
+      ],
+      "status": "partial",
+      "reason": "VH comparison has incomplete valid coverage; unknown pixels are excluded from agreement. No observation-specific radar shadow/layover mask supplied; slope masking does not replace it. Water reference is incomplete; known water is excluded, but radar-valid pixels without a reference remain unscreened under partial policy. See quality_flags.tif. Analysis does not cover the entire AOI; missing/excluded pixels must remain unknown.",
+      "quality": {
+        "valid_coverage_pct": 82.96370492462621,
+        "warnings": [
+          "Experimental open-water change detector; thresholds are not validated universally.",
+          "Urban flooding and water beneath vegetation can be missed; bright double-bounce flooding is not detected.",
+          "Wind, soil moisture, farming and speckle can cause false detections or missed flooding.",
+          "10 m grid spacing is not 10 m effective radar resolution.",
+          "Earth Engine GRD is calibrated terrain-corrected sigma0 in dB, not radiometrically terrain-flattened data.",
+          "Processing coverage is not detection accuracy; urban and vegetated pixels remain difficult even when radar is valid.",
+          "Urban/vegetation context flags are not flood labels or accuracy estimates; no detection there is inconclusive.",
+          "JRC yearly water is a historical 30 m reference; it can miss new water bodies and seasonal water.",
+          "Copernicus DEM is a surface model including buildings and vegetation; slope exclusion may remove urban pixels.",
+          "Filtering can remove small or narrow flooded features; compare raw and cleaned masks. Filter settings require validation.",
+          "VH comparison has incomplete valid coverage; unknown pixels are excluded from agreement.",
+          "No observation-specific radar shadow/layover mask supplied; slope masking does not replace it.",
+          "Water reference is incomplete; known water is excluded, but radar-valid pixels without a reference remain unscreened under partial policy. See quality_flags.tif.",
+          "Analysis does not cover the entire AOI; missing/excluded pixels must remain unknown."
+        ],
+        "landcover": {
+          "asset": "ESA/WorldCover/v200",
+          "reference_year": 2021,
+          "requested": true,
+          "status": "available",
+          "reason": null,
+          "resampling": "nearest",
+          "interpretation": "Historical context, not flood evidence or detector accuracy.",
+          "attribution": "ESA WorldCover Consortium, CC BY 4.0",
+          "temporal_policy": "Reference calendar year ends before event_start; historical product availability at event time is not simulated.",
+          "aoi_reference_coverage_pct": 100.0,
+          "class_counts_on_aoi_grid": {
+            "10": 62457,
+            "20": 0,
+            "30": 107295,
+            "40": 817385,
+            "50": 52005,
+            "60": 145,
+            "70": 0,
+            "80": 0,
+            "90": 0,
+            "95": 0,
+            "100": 0
+          }
+        },
+        "water_reference": {
+          "requested": true,
+          "reference_year": 2021,
+          "yearly_asset": "JRC/GSW1_4/YearlyHistory",
+          "monthly_asset": "JRC/GSW1_4/MonthlyHistory",
+          "fallback_requested": true,
+          "fallback_attempted": true,
+          "fallback_pixel_count": 0,
+          "attribution": "Source: EC JRC/Google",
+          "resampling": "nearest",
+          "source_codes": {
+            "0": "unknown_reference",
+            "1": "JRC_yearly_class",
+            "2": "derived_from_12_observed_months",
+            "255": "outside_aoi"
+          },
+          "errors": [],
+          "temporal_policy": "Complete calendar year before event_start, capped at 2021; no post-event water data.",
+          "monthly_rule": "12 observed months required. 0 wet months=non-water; 1..11=seasonal proxy; 12=persistent-water proxy. Derived proxy, not a reproduction of the official yearly classification.",
+          "limitations": "Historical water can change. Monthly fallback uses the same Landsat family and cannot repair every data gap.",
+          "yearly_native": {
+            "projection": {
+              "type": "Projection",
+              "crs": "EPSG:4326",
+              "transform": [
+                0.00026949458523585647,
+                0,
+                -180.00001488697754,
+                0,
+                -0.00026949458523585647,
+                78.00008729939917
+              ]
+            },
+            "scale_m": 30,
+            "class_histograms": {
+              "waterClass": {
+                "-9999.0": 165250.97647058795
+              }
+            },
+            "masked_value": -9999.0
+          },
+          "yearly_on_grid": {
+            "known_coverage_pct": 0.0,
+            "class_counts": {
+              "1": 0,
+              "2": 0,
+              "3": 0
+            },
+            "nonfinite_pixel_count": 1039287,
+            "unknown_pixel_count": 1039287,
+            "no_data_class_0_count": 0
+          },
+          "monthly_native": {
+            "projection": {
+              "type": "Projection",
+              "crs": "EPSG:4326",
+              "transform": [
+                0.00026949458523585647,
+                0,
+                -180.00001488697754,
+                0,
+                -0.00026949458523585647,
+                78.00008729939917
+              ]
+            },
+            "scale_m": 30,
+            "class_histograms": {
+              "observed_months": {
+                "7.0": 44200.32549019611,
+                "8.0": 121050.65098039221
+              },
+              "water_months": {
+                "0.0": 165250.97647058795
+              }
+            },
+            "masked_value": -9999.0
+          },
+          "monthly_on_grid": {
+            "known_coverage_pct": 0.0,
+            "class_counts": {
+              "1": 0,
+              "2": 0,
+              "3": 0
+            },
+            "nonfinite_pixel_count": 1039287,
+            "unknown_pixel_count": 1039287
+          },
+          "observed_month_counts_on_grid": {
+            "known_coverage_pct": 100.0,
+            "class_counts": {
+              "0": 0,
+              "1": 0,
+              "2": 0,
+              "3": 0,
+              "4": 0,
+              "5": 0,
+              "6": 0,
+              "7": 277762,
+              "8": 761525,
+              "9": 0,
+              "10": 0,
+              "11": 0,
+              "12": 0
+            },
+            "nonfinite_pixel_count": 0,
+            "unknown_pixel_count": 0
+          },
+          "combined_on_grid": {
+            "known_coverage_pct": 0.0,
+            "class_counts": {
+              "1": 0,
+              "2": 0,
+              "3": 0
+            },
+            "nonfinite_pixel_count": 1039287,
+            "unknown_pixel_count": 1039287
+          },
+          "status": "unavailable",
+          "reason": "Reference missing for some or all AOI pixels; apply the configured partial/strict policy."
+        },
+        "threshold": {
+          "requested_method": "tile_otsu",
+          "used_method": "tile_otsu",
+          "water_db": -12.11084508895874,
+          "drop_db": 3.0,
+          "accepted_tiles": [
+            {
+              "row": 0,
+              "col": 128,
+              "water_db": -10.181273460388184,
+              "separability": 0.6799407294006896,
+              "minority_fraction": 0.492018499179472,
+              "mean_separation_db": 3.91977975517497
+            },
+            {
+              "row": 896,
+              "col": 512,
+              "water_db": -11.179224967956543,
+              "separability": 0.7107264992447018,
+              "minority_fraction": 0.34592812927084177,
+              "mean_separation_db": 8.212740798368209
+            },
+            {
+              "row": 1024,
+              "col": 512,
+              "water_db": -13.820791244506836,
+              "separability": 0.7972437729328865,
+              "minority_fraction": 0.4919141160347192,
+              "mean_separation_db": 10.494937356130427
+            },
+            {
+              "row": 1152,
+              "col": 512,
+              "water_db": -13.042465209960938,
+              "separability": 0.7497455253307052,
+              "minority_fraction": 0.33663366336633666,
+              "mean_separation_db": 9.401161716280761
+            }
+          ],
+          "fallback_reason": null,
+          "estimation_domain": "buffered AOI on shared grid; output cropped to original AOI",
+          "buffer_m": 2000.0,
+          "sample_pixel_count": 1606510,
+          "aoi_sample_pixel_count": 815407,
+          "unknown_landcover_sample_count": 0,
+          "sampling_grid": {
+            "crs": "EPSG:32635",
+            "transform": [
+              10.0,
+              0.0,
+              555620.0,
+              0.0,
+              -10.0,
+              5060860.0
+            ],
+            "width": 1348,
+            "height": 1521
+          },
+          "exclusions": "missing/comparability radar checks, configured slope, known built-up/snow; permanent water retained for sampling",
+          "shadow_screening": "No shadow mask supplied; neither AOI nor buffer is shadow-screened.",
+          "scene_scope": "Same acquisition groups and scene IDs as the AOI; no unrelated buffer-only scenes added."
+        },
+        "exclusion_counts": {
+          "missing_radar": 0,
+          "insufficient_baseline": 0,
+          "angle_mismatch": 0,
+          "water_reference_missing": 1039287,
+          "water_excluded": 0,
+          "slope_excluded_or_missing": 177056,
+          "shadow_excluded_or_missing": 0,
+          "shadow_not_screened": 1039287,
+          "water_not_requested": 0,
+          "small_patch_removed": 297
+        },
+        "counts_note": "Independent counts overlap; warning bits do not necessarily exclude a pixel.",
+        "remaining_pixels_after_checks": {
+          "aoi": 1039287,
+          "missing_radar": 1039287,
+          "insufficient_baseline": 1039287,
+          "angle_mismatch": 1039287,
+          "water_reference_missing": 1039287,
+          "water_excluded": 1039287,
+          "slope_excluded_or_missing": 862231,
+          "shadow_excluded_or_missing": 862231
+        },
+        "water_class_counts_on_grid": {
+          "0": 0,
+          "1": 0,
+          "2": 0,
+          "3": 0
+        },
+        "water_nonfinite_pixels_on_grid": 1039287,
+        "water_screened_valid_pixel_count": 0,
+        "water_unscreened_valid_pixel_count": 862231,
+        "raw_potential_flood_pixel_count": 31993,
+        "removed_small_patch_pixel_count": 297,
+        "potential_flood_area_ha": 316.96,
+        "quality_bits": {
+          "outside_aoi": 1,
+          "missing_radar": 2,
+          "insufficient_baseline": 4,
+          "angle_mismatch": 8,
+          "water_reference_missing": 16,
+          "water_excluded": 32,
+          "slope_excluded_or_missing": 64,
+          "shadow_excluded_or_missing": 128,
+          "shadow_not_screened": 256,
+          "water_not_requested": 512,
+          "small_patch_removed": 1024,
+          "urban_limitation": 2048,
+          "vegetation_limitation": 4096,
+          "landcover_unknown": 8192,
+          "water_monthly_proxy": 16384
+        },
+        "landcover_breakdown": {
+          "other_mapped_landcover_not_a_reliability_guarantee": {
+            "aoi_pixel_count": 145,
+            "valid_pixel_count": 140,
+            "potential_flood_pixel_count": 0,
+            "potential_flood_area_ha": 0.0
+          },
+          "built_up_detection_limited": {
+            "aoi_pixel_count": 52005,
+            "valid_pixel_count": 46824,
+            "potential_flood_pixel_count": 134,
+            "potential_flood_area_ha": 1.34
+          },
+          "vegetated_detection_limited": {
+            "aoi_pixel_count": 987137,
+            "valid_pixel_count": 815267,
+            "potential_flood_pixel_count": 31562,
+            "potential_flood_area_ha": 315.62
+          },
+          "landcover_unknown": {
+            "aoi_pixel_count": 0,
+            "valid_pixel_count": 0,
+            "potential_flood_pixel_count": 0,
+            "potential_flood_area_ha": 0.0
+          }
+        },
+        "meets_min_coverage": true,
+        "valid_pixel_count": 862231,
+        "potential_flood_pixel_count": 31696,
+        "filters": {
+          "permanent_water": {
+            "requested": true,
+            "applied": false,
+            "fully_screened_aoi": false,
+            "reference_coverage_pct": 0.0,
+            "policy": "partial"
+          },
+          "slope": {
+            "applied": true,
+            "max_degrees": 5.0
+          },
+          "shadow": {
+            "applied": false
+          },
+          "speckle": {
+            "method": "lee",
+            "window": 5,
+            "enl": 4.4
+          },
+          "patch": {
+            "min_area_m2": 300.0,
+            "connectivity": 4
+          }
+        },
+        "coverage_denominator": "AOI grid cells, including excluded permanent water and terrain",
+        "shadow_mask_path": null
+      },
+      "band_comparison": {
+        "status": "available",
+        "reason": null,
+        "combination": "intersection of cleaned VV and VH candidates, only on common valid coverage",
+        "common_valid_pixel_count": 862231,
+        "vv_only_pixel_count": 12742,
+        "vh_only_pixel_count": 17499,
+        "both_pixel_count": 18954,
+        "neither_pixel_count": 813036,
+        "union_candidate_pixel_count": 49195,
+        "interband_iou_not_accuracy": 0.3852830572212623,
+        "warning": "Bands are correlated. Agreement is not truth, confidence or accuracy; intersection can miss genuine flooding.",
+        "landcover_breakdown": {
+          "other_mapped_landcover_not_a_reliability_guarantee": {
+            "common_valid_pixel_count": 140,
+            "vv_only": 0,
+            "vh_only": 15,
+            "both": 0
+          },
+          "built_up_detection_limited": {
+            "common_valid_pixel_count": 46824,
+            "vv_only": 45,
+            "vh_only": 432,
+            "both": 89
+          },
+          "vegetated_detection_limited": {
+            "common_valid_pixel_count": 815267,
+            "vv_only": 12697,
+            "vh_only": 17052,
+            "both": 18865
+          },
+          "landcover_unknown": {
+            "common_valid_pixel_count": 0,
+            "vv_only": 0,
+            "vh_only": 0,
+            "both": 0
+          }
+        }
+      },
+      "band_results": {
+        "VV": {
+          "quality": {
+            "threshold": {
+              "requested_method": "tile_otsu",
+              "used_method": "tile_otsu",
+              "water_db": -12.11084508895874,
+              "drop_db": 3.0,
+              "accepted_tiles": [
+                {
+                  "row": 0,
+                  "col": 128,
+                  "water_db": -10.181273460388184,
+                  "separability": 0.6799407294006896,
+                  "minority_fraction": 0.492018499179472,
+                  "mean_separation_db": 3.91977975517497
+                },
+                {
+                  "row": 896,
+                  "col": 512,
+                  "water_db": -11.179224967956543,
+                  "separability": 0.7107264992447018,
+                  "minority_fraction": 0.34592812927084177,
+                  "mean_separation_db": 8.212740798368209
+                },
+                {
+                  "row": 1024,
+                  "col": 512,
+                  "water_db": -13.820791244506836,
+                  "separability": 0.7972437729328865,
+                  "minority_fraction": 0.4919141160347192,
+                  "mean_separation_db": 10.494937356130427
+                },
+                {
+                  "row": 1152,
+                  "col": 512,
+                  "water_db": -13.042465209960938,
+                  "separability": 0.7497455253307052,
+                  "minority_fraction": 0.33663366336633666,
+                  "mean_separation_db": 9.401161716280761
+                }
+              ],
+              "fallback_reason": null,
+              "estimation_domain": "buffered AOI on shared grid; output cropped to original AOI",
+              "buffer_m": 2000.0,
+              "sample_pixel_count": 1606510,
+              "aoi_sample_pixel_count": 815407,
+              "unknown_landcover_sample_count": 0,
+              "sampling_grid": {
+                "crs": "EPSG:32635",
+                "transform": [
+                  10.0,
+                  0.0,
+                  555620.0,
+                  0.0,
+                  -10.0,
+                  5060860.0
+                ],
+                "width": 1348,
+                "height": 1521
+              },
+              "exclusions": "missing/comparability radar checks, configured slope, known built-up/snow; permanent water retained for sampling",
+              "shadow_screening": "No shadow mask supplied; neither AOI nor buffer is shadow-screened.",
+              "scene_scope": "Same acquisition groups and scene IDs as the AOI; no unrelated buffer-only scenes added."
+            },
+            "exclusion_counts": {
+              "missing_radar": 0,
+              "insufficient_baseline": 0,
+              "angle_mismatch": 0,
+              "water_reference_missing": 1039287,
+              "water_excluded": 0,
+              "slope_excluded_or_missing": 177056,
+              "shadow_excluded_or_missing": 0,
+              "shadow_not_screened": 1039287,
+              "water_not_requested": 0,
+              "small_patch_removed": 297
+            },
+            "counts_note": "Independent counts overlap; warning bits do not necessarily exclude a pixel.",
+            "remaining_pixels_after_checks": {
+              "aoi": 1039287,
+              "missing_radar": 1039287,
+              "insufficient_baseline": 1039287,
+              "angle_mismatch": 1039287,
+              "water_reference_missing": 1039287,
+              "water_excluded": 1039287,
+              "slope_excluded_or_missing": 862231,
+              "shadow_excluded_or_missing": 862231
+            },
+            "water_class_counts_on_grid": {
+              "0": 0,
+              "1": 0,
+              "2": 0,
+              "3": 0
+            },
+            "water_nonfinite_pixels_on_grid": 1039287,
+            "water_screened_valid_pixel_count": 0,
+            "water_unscreened_valid_pixel_count": 862231,
+            "raw_potential_flood_pixel_count": 31993,
+            "removed_small_patch_pixel_count": 297,
+            "potential_flood_area_ha": 316.96,
+            "quality_bits": {
+              "outside_aoi": 1,
+              "missing_radar": 2,
+              "insufficient_baseline": 4,
+              "angle_mismatch": 8,
+              "water_reference_missing": 16,
+              "water_excluded": 32,
+              "slope_excluded_or_missing": 64,
+              "shadow_excluded_or_missing": 128,
+              "shadow_not_screened": 256,
+              "water_not_requested": 512,
+              "small_patch_removed": 1024,
+              "urban_limitation": 2048,
+              "vegetation_limitation": 4096,
+              "landcover_unknown": 8192,
+              "water_monthly_proxy": 16384
+            },
+            "landcover_breakdown": {
+              "other_mapped_landcover_not_a_reliability_guarantee": {
+                "aoi_pixel_count": 145,
+                "valid_pixel_count": 140,
+                "potential_flood_pixel_count": 0,
+                "potential_flood_area_ha": 0.0
+              },
+              "built_up_detection_limited": {
+                "aoi_pixel_count": 52005,
+                "valid_pixel_count": 46824,
+                "potential_flood_pixel_count": 134,
+                "potential_flood_area_ha": 1.34
+              },
+              "vegetated_detection_limited": {
+                "aoi_pixel_count": 987137,
+                "valid_pixel_count": 815267,
+                "potential_flood_pixel_count": 31562,
+                "potential_flood_area_ha": 315.62
+              },
+              "landcover_unknown": {
+                "aoi_pixel_count": 0,
+                "valid_pixel_count": 0,
+                "potential_flood_pixel_count": 0,
+                "potential_flood_area_ha": 0.0
+              }
+            },
+            "valid_coverage_pct": 82.96370492462621,
+            "meets_min_coverage": true,
+            "valid_pixel_count": 862231,
+            "potential_flood_pixel_count": 31696
+          },
+          "effective_settings": {
+            "band": "VV",
+            "drop_db": 3.0,
+            "water_db": -12.11084508895874,
+            "min_baseline_observations": 2,
+            "max_angle_difference": 2.0,
+            "max_slope_degrees": 5.0,
+            "exclude_seasonal_water": false,
+            "min_coverage_pct": 20.0,
+            "max_pixels": 5000000,
+            "use_permanent_water": true,
+            "use_dem": true,
+            "shadow_masks": {},
+            "missing_water_policy": "partial",
+            "speckle_filter": "lee",
+            "lee_window": 5,
+            "lee_enl": 4.4,
+            "min_patch_area_m2": 300.0,
+            "threshold_method": "tile_otsu",
+            "tile_size": 128,
+            "min_tile_pixels": 256,
+            "min_threshold_tiles": 3,
+            "otsu_min_separability": 0.65,
+            "otsu_min_class_fraction": 0.05,
+            "otsu_min_separation_db": 3.0,
+            "adaptive_min_db": -25.0,
+            "adaptive_max_db": -10.0,
+            "threshold_buffer_m": 2000.0,
+            "compare_bands": true,
+            "use_landcover": true,
+            "band_thresholds": {
+              "VH": {
+                "water_db": -23.0,
+                "drop_db": 3.0
+              }
+            },
+            "water_monthly_fallback": true,
+            "water_reference_year": 2021
+          },
+          "valid_pixel_count": 862231,
+          "potential_flood_pixel_count": 31696
+        },
+        "VH": {
+          "quality": {
+            "threshold": {
+              "requested_method": "tile_otsu",
+              "used_method": "tile_otsu",
+              "water_db": -18.698615074157715,
+              "drop_db": 3.0,
+              "accepted_tiles": [
+                {
+                  "row": 0,
+                  "col": 128,
+                  "water_db": -19.170997619628906,
+                  "separability": 0.6533474209369632,
+                  "minority_fraction": 0.3652842011039834,
+                  "mean_separation_db": 4.972860189095428
+                },
+                {
+                  "row": 0,
+                  "col": 512,
+                  "water_db": -18.183992385864258,
+                  "separability": 0.6630704244513054,
+                  "minority_fraction": 0.42981981981981987,
+                  "mean_separation_db": 5.685439589071727
+                },
+                {
+                  "row": 0,
+                  "col": 1152,
+                  "water_db": -18.569169998168945,
+                  "separability": 0.6597612875660646,
+                  "minority_fraction": 0.40505029768014766,
+                  "mean_separation_db": 5.046053592688896
+                },
+                {
+                  "row": 128,
+                  "col": 0,
+                  "water_db": -16.94676399230957,
+                  "separability": 0.7594932954422228,
+                  "minority_fraction": 0.34611546685673555,
+                  "mean_separation_db": 5.844849911131748
+                },
+                {
+                  "row": 128,
+                  "col": 640,
+                  "water_db": -17.998355865478516,
+                  "separability": 0.6625971350967022,
+                  "minority_fraction": 0.4648578217214685,
+                  "mean_separation_db": 4.973939680741376
+                },
+                {
+                  "row": 256,
+                  "col": 128,
+                  "water_db": -19.794403076171875,
+                  "separability": 0.6658861463839252,
+                  "minority_fraction": 0.41155682311364633,
+                  "mean_separation_db": 4.6697499289909885
+                },
+                {
+                  "row": 256,
+                  "col": 256,
+                  "water_db": -18.723873138427734,
+                  "separability": 0.6602732701341025,
+                  "minority_fraction": 0.3921787018130065,
+                  "mean_separation_db": 4.129837862398503
+                },
+                {
+                  "row": 256,
+                  "col": 768,
+                  "water_db": -19.785667419433594,
+                  "separability": 0.6911889658118265,
+                  "minority_fraction": 0.4956631578947368,
+                  "mean_separation_db": 5.97818394669445
+                },
+                {
+                  "row": 256,
+                  "col": 1024,
+                  "water_db": -20.315956115722656,
+                  "separability": 0.6775992957494839,
+                  "minority_fraction": 0.42098367264664377,
+                  "mean_separation_db": 5.424113703276838
+                },
+                {
+                  "row": 256,
+                  "col": 1280,
+                  "water_db": -19.282176971435547,
+                  "separability": 0.6510496458502188,
+                  "minority_fraction": 0.34428770733219666,
+                  "mean_separation_db": 4.30727107491035
+                },
+                {
+                  "row": 384,
+                  "col": 128,
+                  "water_db": -21.336645126342773,
+                  "separability": 0.6549743996514631,
+                  "minority_fraction": 0.48590087890625,
+                  "mean_separation_db": 6.009665766962097
+                },
+                {
+                  "row": 384,
+                  "col": 256,
+                  "water_db": -21.261573791503906,
+                  "separability": 0.6964588836573301,
+                  "minority_fraction": 0.4127179739971656,
+                  "mean_separation_db": 6.073021970145039
+                },
+                {
+                  "row": 384,
+                  "col": 768,
+                  "water_db": -18.374116897583008,
+                  "separability": 0.6797433204735004,
+                  "minority_fraction": 0.34348793428033547,
+                  "mean_separation_db": 5.847829911349399
+                },
+                {
+                  "row": 512,
+                  "col": 0,
+                  "water_db": -19.024581909179688,
+                  "separability": 0.6947876073782444,
+                  "minority_fraction": 0.49898381105893896,
+                  "mean_separation_db": 5.471178597497985
+                },
+                {
+                  "row": 512,
+                  "col": 384,
+                  "water_db": -20.893264770507812,
+                  "separability": 0.6617272445581895,
+                  "minority_fraction": 0.23020565552699226,
+                  "mean_separation_db": 7.342427378748269
+                },
+                {
+                  "row": 512,
+                  "col": 640,
+                  "water_db": -21.387237548828125,
+                  "separability": 0.6821972459343656,
+                  "minority_fraction": 0.42646423945891493,
+                  "mean_separation_db": 9.978778633787904
+                },
+                {
+                  "row": 640,
+                  "col": 128,
+                  "water_db": -20.224557876586914,
+                  "separability": 0.6822411630971271,
+                  "minority_fraction": 0.38201904296875,
+                  "mean_separation_db": 6.53518737389145
+                },
+                {
+                  "row": 640,
+                  "col": 512,
+                  "water_db": -17.084156036376953,
+                  "separability": 0.6710884164054959,
+                  "minority_fraction": 0.3253203311032997,
+                  "mean_separation_db": 6.044313566494553
+                },
+                {
+                  "row": 640,
+                  "col": 640,
+                  "water_db": -21.045289993286133,
+                  "separability": 0.7295976852557616,
+                  "minority_fraction": 0.3336599269617886,
+                  "mean_separation_db": 10.416910779894316
+                },
+                {
+                  "row": 640,
+                  "col": 1280,
+                  "water_db": -16.944229125976562,
+                  "separability": 0.7810093389518226,
+                  "minority_fraction": 0.4161084790066983,
+                  "mean_separation_db": 5.591057007316103
+                },
+                {
+                  "row": 768,
+                  "col": 128,
+                  "water_db": -18.14972686767578,
+                  "separability": 0.7436351616581872,
+                  "minority_fraction": 0.4482421875,
+                  "mean_separation_db": 6.857731969992679
+                },
+                {
+                  "row": 768,
+                  "col": 640,
+                  "water_db": -20.93634033203125,
+                  "separability": 0.6869188776780378,
+                  "minority_fraction": 0.3036485480268057,
+                  "mean_separation_db": 10.291774504517278
+                },
+                {
+                  "row": 768,
+                  "col": 768,
+                  "water_db": -17.8918514251709,
+                  "separability": 0.6547865829789453,
+                  "minority_fraction": 0.37953035002215346,
+                  "mean_separation_db": 4.195121155911192
+                },
+                {
+                  "row": 768,
+                  "col": 1280,
+                  "water_db": -17.942459106445312,
+                  "separability": 0.8162714802426122,
+                  "minority_fraction": 0.30311907633982416,
+                  "mean_separation_db": 8.019301666782297
+                },
+                {
+                  "row": 896,
+                  "col": 0,
+                  "water_db": -18.44454574584961,
+                  "separability": 0.6579052924726037,
+                  "minority_fraction": 0.43978817991631797,
+                  "mean_separation_db": 4.4741128673564425
+                },
+                {
+                  "row": 896,
+                  "col": 128,
+                  "water_db": -18.84248161315918,
+                  "separability": 0.6811368717709669,
+                  "minority_fraction": 0.48913176211991694,
+                  "mean_separation_db": 4.413949182747849
+                },
+                {
+                  "row": 896,
+                  "col": 256,
+                  "water_db": -20.514680862426758,
+                  "separability": 0.6844486351263513,
+                  "minority_fraction": 0.23944364747707855,
+                  "mean_separation_db": 5.835106089079112
+                },
+                {
+                  "row": 896,
+                  "col": 384,
+                  "water_db": -18.922033309936523,
+                  "separability": 0.6532114957342858,
+                  "minority_fraction": 0.4128945695925429,
+                  "mean_separation_db": 4.376781834103056
+                },
+                {
+                  "row": 896,
+                  "col": 512,
+                  "water_db": -21.0643367767334,
+                  "separability": 0.7347074612849009,
+                  "minority_fraction": 0.38146153227751434,
+                  "mean_separation_db": 10.9769105873135
+                },
+                {
+                  "row": 896,
+                  "col": 640,
+                  "water_db": -19.50473976135254,
+                  "separability": 0.6619670023442749,
+                  "minority_fraction": 0.26150501268269116,
+                  "mean_separation_db": 7.729864775847082
+                },
+                {
+                  "row": 896,
+                  "col": 1280,
+                  "water_db": -18.673357009887695,
+                  "separability": 0.681860425406614,
+                  "minority_fraction": 0.4894125683060109,
+                  "mean_separation_db": 4.382054667457716
+                },
+                {
+                  "row": 1024,
+                  "col": 0,
+                  "water_db": -18.07210922241211,
+                  "separability": 0.6705965845711436,
+                  "minority_fraction": 0.35390573500329603,
+                  "mean_separation_db": 4.8033936346046
+                },
+                {
+                  "row": 1024,
+                  "col": 128,
+                  "water_db": -18.964752197265625,
+                  "separability": 0.6822411839571162,
+                  "minority_fraction": 0.25616455078125,
+                  "mean_separation_db": 5.1512197873282695
+                },
+                {
+                  "row": 1024,
+                  "col": 384,
+                  "water_db": -18.107524871826172,
+                  "separability": 0.7074505009845118,
+                  "minority_fraction": 0.44712990936555885,
+                  "mean_separation_db": 4.859756284971562
+                },
+                {
+                  "row": 1024,
+                  "col": 512,
+                  "water_db": -22.947885513305664,
+                  "separability": 0.7248596808059198,
+                  "minority_fraction": 0.47044312471448146,
+                  "mean_separation_db": 11.367364395956184
+                },
+                {
+                  "row": 1024,
+                  "col": 640,
+                  "water_db": -16.664060592651367,
+                  "separability": 0.6994164274193108,
+                  "minority_fraction": 0.4370384047267355,
+                  "mean_separation_db": 3.6035487667959423
+                },
+                {
+                  "row": 1024,
+                  "col": 896,
+                  "water_db": -19.780698776245117,
+                  "separability": 0.668163473688001,
+                  "minority_fraction": 0.2605320458203162,
+                  "mean_separation_db": 6.630923677529044
+                },
+                {
+                  "row": 1024,
+                  "col": 1024,
+                  "water_db": -17.87929916381836,
+                  "separability": 0.7235382797423391,
+                  "minority_fraction": 0.2433912225168963,
+                  "mean_separation_db": 5.006063428978797
+                },
+                {
+                  "row": 1152,
+                  "col": 0,
+                  "water_db": -17.69621467590332,
+                  "separability": 0.7387973910364034,
+                  "minority_fraction": 0.4974825850058624,
+                  "mean_separation_db": 6.840472957957303
+                },
+                {
+                  "row": 1152,
+                  "col": 128,
+                  "water_db": -20.178693771362305,
+                  "separability": 0.6895618393825068,
+                  "minority_fraction": 0.4971603053435115,
+                  "mean_separation_db": 6.556236641284389
+                },
+                {
+                  "row": 1152,
+                  "col": 384,
+                  "water_db": -17.095905303955078,
+                  "separability": 0.6924487073427166,
+                  "minority_fraction": 0.3331627430910952,
+                  "mean_separation_db": 6.089215250536681
+                },
+                {
+                  "row": 1152,
+                  "col": 512,
+                  "water_db": -21.008316040039062,
+                  "separability": 0.7474222659660975,
+                  "minority_fraction": 0.30822212656048215,
+                  "mean_separation_db": 10.595636066171577
+                },
+                {
+                  "row": 1152,
+                  "col": 640,
+                  "water_db": -17.46038818359375,
+                  "separability": 0.6615588423091188,
+                  "minority_fraction": 0.4985007496251874,
+                  "mean_separation_db": 3.79082337194237
+                },
+                {
+                  "row": 1152,
+                  "col": 768,
+                  "water_db": -17.731731414794922,
+                  "separability": 0.6706037593054275,
+                  "minority_fraction": 0.46632087025430446,
+                  "mean_separation_db": 3.281485141392494
+                },
+                {
+                  "row": 1152,
+                  "col": 896,
+                  "water_db": -22.385114669799805,
+                  "separability": 0.7343614330552807,
+                  "minority_fraction": 0.12789975144987573,
+                  "mean_separation_db": 10.822906996362423
+                },
+                {
+                  "row": 1280,
+                  "col": 0,
+                  "water_db": -15.225791931152344,
+                  "separability": 0.6745195205903142,
+                  "minority_fraction": 0.4975551830120145,
+                  "mean_separation_db": 3.638232395715864
+                },
+                {
+                  "row": 1280,
+                  "col": 128,
+                  "water_db": -17.811840057373047,
+                  "separability": 0.7257178138777185,
+                  "minority_fraction": 0.18846403110823076,
+                  "mean_separation_db": 6.663914652622976
+                },
+                {
+                  "row": 1280,
+                  "col": 640,
+                  "water_db": -18.29960060119629,
+                  "separability": 0.6669293571691104,
+                  "minority_fraction": 0.406982421875,
+                  "mean_separation_db": 4.631696751160867
+                },
+                {
+                  "row": 1280,
+                  "col": 1280,
+                  "water_db": -18.01119041442871,
+                  "separability": 0.786949566351943,
+                  "minority_fraction": 0.40429655952188653,
+                  "mean_separation_db": 5.8669398874072805
+                },
+                {
+                  "row": 1408,
+                  "col": 384,
+                  "water_db": -20.623498916625977,
+                  "separability": 0.7289584083084887,
+                  "minority_fraction": 0.23497134495793195,
+                  "mean_separation_db": 8.934110868894717
+                },
+                {
+                  "row": 1408,
+                  "col": 512,
+                  "water_db": -18.447612762451172,
+                  "separability": 0.7029417831466447,
+                  "minority_fraction": 0.27473083315268443,
+                  "mean_separation_db": 5.2926595445568445
+                },
+                {
+                  "row": 1408,
+                  "col": 1280,
+                  "water_db": -16.902652740478516,
+                  "separability": 0.7751080059344282,
+                  "minority_fraction": 0.31453534551231144,
+                  "mean_separation_db": 4.232875334077544
+                }
+              ],
+              "fallback_reason": null,
+              "estimation_domain": "buffered AOI on shared grid; output cropped to original AOI",
+              "buffer_m": 2000.0,
+              "sample_pixel_count": 1606510,
+              "aoi_sample_pixel_count": 815407,
+              "unknown_landcover_sample_count": 0,
+              "sampling_grid": {
+                "crs": "EPSG:32635",
+                "transform": [
+                  10.0,
+                  0.0,
+                  555620.0,
+                  0.0,
+                  -10.0,
+                  5060860.0
+                ],
+                "width": 1348,
+                "height": 1521
+              },
+              "exclusions": "missing/comparability radar checks, configured slope, known built-up/snow; permanent water retained for sampling",
+              "shadow_screening": "No shadow mask supplied; neither AOI nor buffer is shadow-screened.",
+              "scene_scope": "Same acquisition groups and scene IDs as the AOI; no unrelated buffer-only scenes added."
+            },
+            "exclusion_counts": {
+              "missing_radar": 0,
+              "insufficient_baseline": 0,
+              "angle_mismatch": 0,
+              "water_reference_missing": 1039287,
+              "water_excluded": 0,
+              "slope_excluded_or_missing": 177056,
+              "shadow_excluded_or_missing": 0,
+              "shadow_not_screened": 1039287,
+              "water_not_requested": 0,
+              "small_patch_removed": 1096
+            },
+            "counts_note": "Independent counts overlap; warning bits do not necessarily exclude a pixel.",
+            "remaining_pixels_after_checks": {
+              "aoi": 1039287,
+              "missing_radar": 1039287,
+              "insufficient_baseline": 1039287,
+              "angle_mismatch": 1039287,
+              "water_reference_missing": 1039287,
+              "water_excluded": 1039287,
+              "slope_excluded_or_missing": 862231,
+              "shadow_excluded_or_missing": 862231
+            },
+            "water_class_counts_on_grid": {
+              "0": 0,
+              "1": 0,
+              "2": 0,
+              "3": 0
+            },
+            "water_nonfinite_pixels_on_grid": 1039287,
+            "water_screened_valid_pixel_count": 0,
+            "water_unscreened_valid_pixel_count": 862231,
+            "raw_potential_flood_pixel_count": 37549,
+            "removed_small_patch_pixel_count": 1096,
+            "potential_flood_area_ha": 364.53,
+            "quality_bits": {
+              "outside_aoi": 1,
+              "missing_radar": 2,
+              "insufficient_baseline": 4,
+              "angle_mismatch": 8,
+              "water_reference_missing": 16,
+              "water_excluded": 32,
+              "slope_excluded_or_missing": 64,
+              "shadow_excluded_or_missing": 128,
+              "shadow_not_screened": 256,
+              "water_not_requested": 512,
+              "small_patch_removed": 1024,
+              "urban_limitation": 2048,
+              "vegetation_limitation": 4096,
+              "landcover_unknown": 8192,
+              "water_monthly_proxy": 16384
+            },
+            "landcover_breakdown": {
+              "other_mapped_landcover_not_a_reliability_guarantee": {
+                "aoi_pixel_count": 145,
+                "valid_pixel_count": 140,
+                "potential_flood_pixel_count": 15,
+                "potential_flood_area_ha": 0.15
+              },
+              "built_up_detection_limited": {
+                "aoi_pixel_count": 52005,
+                "valid_pixel_count": 46824,
+                "potential_flood_pixel_count": 521,
+                "potential_flood_area_ha": 5.21
+              },
+              "vegetated_detection_limited": {
+                "aoi_pixel_count": 987137,
+                "valid_pixel_count": 815267,
+                "potential_flood_pixel_count": 35917,
+                "potential_flood_area_ha": 359.17
+              },
+              "landcover_unknown": {
+                "aoi_pixel_count": 0,
+                "valid_pixel_count": 0,
+                "potential_flood_pixel_count": 0,
+                "potential_flood_area_ha": 0.0
+              }
+            },
+            "valid_coverage_pct": 82.96370492462621,
+            "meets_min_coverage": true,
+            "valid_pixel_count": 862231,
+            "potential_flood_pixel_count": 36453
+          },
+          "effective_settings": {
+            "band": "VH",
+            "drop_db": 3.0,
+            "water_db": -18.698615074157715,
+            "min_baseline_observations": 2,
+            "max_angle_difference": 2.0,
+            "max_slope_degrees": 5.0,
+            "exclude_seasonal_water": false,
+            "min_coverage_pct": 20.0,
+            "max_pixels": 5000000,
+            "use_permanent_water": true,
+            "use_dem": true,
+            "shadow_masks": {},
+            "missing_water_policy": "partial",
+            "speckle_filter": "lee",
+            "lee_window": 5,
+            "lee_enl": 4.4,
+            "min_patch_area_m2": 300.0,
+            "threshold_method": "tile_otsu",
+            "tile_size": 128,
+            "min_tile_pixels": 256,
+            "min_threshold_tiles": 3,
+            "otsu_min_separability": 0.65,
+            "otsu_min_class_fraction": 0.05,
+            "otsu_min_separation_db": 3.0,
+            "adaptive_min_db": -32.0,
+            "adaptive_max_db": -15.0,
+            "threshold_buffer_m": 2000.0,
+            "compare_bands": true,
+            "use_landcover": true,
+            "band_thresholds": {
+              "VH": {
+                "water_db": -23.0,
+                "drop_db": 3.0
+              }
+            },
+            "water_monthly_fallback": true,
+            "water_reference_year": 2021
+          },
+          "valid_pixel_count": 862231,
+          "potential_flood_pixel_count": 36453
+        }
+      },
+      "effective_settings": {
+        "band": "VV",
+        "drop_db": 3.0,
+        "water_db": -12.11084508895874,
+        "min_baseline_observations": 2,
+        "max_angle_difference": 2.0,
+        "max_slope_degrees": 5.0,
+        "exclude_seasonal_water": false,
+        "min_coverage_pct": 20.0,
+        "max_pixels": 5000000,
+        "use_permanent_water": true,
+        "use_dem": true,
+        "shadow_masks": {},
+        "missing_water_policy": "partial",
+        "speckle_filter": "lee",
+        "lee_window": 5,
+        "lee_enl": 4.4,
+        "min_patch_area_m2": 300.0,
+        "threshold_method": "tile_otsu",
+        "tile_size": 128,
+        "min_tile_pixels": 256,
+        "min_threshold_tiles": 3,
+        "otsu_min_separability": 0.65,
+        "otsu_min_class_fraction": 0.05,
+        "otsu_min_separation_db": 3.0,
+        "adaptive_min_db": -25.0,
+        "adaptive_max_db": -10.0,
+        "threshold_buffer_m": 2000.0,
+        "compare_bands": true,
+        "use_landcover": true,
+        "band_thresholds": {
+          "VH": {
+            "water_db": -23.0,
+            "drop_db": 3.0
+          }
+        },
+        "water_monthly_fallback": true,
+        "water_reference_year": 2021
+      },
+      "metadata_path": "C:\\Users\\iulia\\Desktop\\ROSPIN\\RospinSoftware\\outputs\\sentinel1_demo\\0f9e05a55e2b334f\\e4b835176c78421b98b47fef1eff1062\\s1_A_55656_445357\\metadata.json"
+    }
+  ],
+  "pipeline_version": "0.4.0",
+  "processed_at": "2026-11-22T15:22:46.245159+00:00",
+  "warnings": [],
+  "manifest_path": "C:\\Users\\iulia\\Desktop\\ROSPIN\\RospinSoftware\\outputs\\sentinel1_demo\\0f9e05a55e2b334f\\e4b835176c78421b98b47fef1eff1062\\manifest.json",
+  "configuration": {
+    "dates": {
+      "baseline_start": "2024-08-01T00:00:00.000000Z",
+      "event_start": "2024-09-14T00:00:00.000000Z",
+      "search_end": "2024-09-19T00:00:00.000000Z"
+    },
+    "aoi": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            27.74,
+            45.58
+          ],
+          [
+            27.86,
+            45.58
+          ],
+          [
+            27.86,
+            45.68
+          ],
+          [
+            27.74,
+            45.68
+          ],
+          [
+            27.74,
+            45.58
+          ]
+        ]
+      ]
+    },
+    "grid": {
+      "crs": "EPSG:32635",
+      "resolution": 10,
+      "origin": [
+        0.0,
+        0.0
+      ]
+    },
+    "sentinel1": {
+      "band": "VV",
+      "drop_db": 3.0,
+      "water_db": -17.0,
+      "min_baseline_observations": 2,
+      "max_angle_difference": 2.0,
+      "max_slope_degrees": 5.0,
+      "exclude_seasonal_water": false,
+      "min_coverage_pct": 20.0,
+      "max_pixels": 5000000,
+      "use_permanent_water": true,
+      "use_dem": true,
+      "shadow_masks": {},
+      "missing_water_policy": "partial",
+      "speckle_filter": "lee",
+      "lee_window": 5,
+      "lee_enl": 4.4,
+      "min_patch_area_m2": 300.0,
+      "threshold_method": "tile_otsu",
+      "tile_size": 128,
+      "min_tile_pixels": 256,
+      "min_threshold_tiles": 3,
+      "otsu_min_separability": 0.65,
+      "otsu_min_class_fraction": 0.05,
+      "otsu_min_separation_db": 3.0,
+      "adaptive_min_db": -25.0,
+      "adaptive_max_db": -10.0,
+      "threshold_buffer_m": 2000.0,
+      "compare_bands": true,
+      "use_landcover": true,
+      "band_thresholds": {
+        "VH": {
+          "water_db": -23.0,
+          "drop_db": 3.0
+        }
+      },
+      "water_monthly_fallback": true,
+      "water_reference_year": 2021
+    },
+    "date_boundaries": "baseline=[baseline_start,event_start); observations=[event_start,search_end), UTC",
+    "source_collection": "COPERNICUS/S1_GRD",
+    "baseline_statistic": "median linear power converted to dB",
+    "resampling": "nearest",
+    "spatial_speckle_filter": {
+      "method": "lee",
+      "window_pixels": 5,
+      "enl": 4.4,
+      "domain": "linear power, per acquisition before baseline median"
+    },
+    "minimum_patch_area_m2": 300.0,
+    "output_mask_values": {
+      "0": "no_detection",
+      "1": "potential_flood",
+      "255": "unknown_or_excluded"
+    },
+    "water_asset": "JRC/GSW1_4/YearlyHistory",
+    "dem_asset": "COPERNICUS/DEM/GLO30_2024_1",
+    "landcover": {
+      "asset": "ESA/WorldCover/v200",
+      "reference_year": 2021,
+      "requested": true,
+      "status": "available",
+      "reason": null,
+      "resampling": "nearest",
+      "interpretation": "Historical context, not flood evidence or detector accuracy.",
+      "attribution": "ESA WorldCover Consortium, CC BY 4.0",
+      "temporal_policy": "Reference calendar year ends before event_start; historical product availability at event time is not simulated.",
+      "aoi_reference_coverage_pct": 100.0,
+      "class_counts_on_aoi_grid": {
+        "10": 62457,
+        "20": 0,
+        "30": 107295,
+        "40": 817385,
+        "50": 52005,
+        "60": 145,
+        "70": 0,
+        "80": 0,
+        "90": 0,
+        "95": 0,
+        "100": 0
+      }
+    }
+  },
+  "analysis_grid": {
+    "crs": "EPSG:32635",
+    "transform": [
+      10.0,
+      0.0,
+      557620.0,
+      0.0,
+      -10.0,
+      5058860.0
+    ],
+    "width": 948,
+    "height": 1121,
+    "pixel_inclusion": "centre inside AOI"
+  },
+  "water_reference": {
+    "requested": true,
+    "reference_year": 2021,
+    "yearly_asset": "JRC/GSW1_4/YearlyHistory",
+    "monthly_asset": "JRC/GSW1_4/MonthlyHistory",
+    "fallback_requested": true,
+    "fallback_attempted": true,
+    "fallback_pixel_count": 0,
+    "attribution": "Source: EC JRC/Google",
+    "resampling": "nearest",
+    "source_codes": {
+      "0": "unknown_reference",
+      "1": "JRC_yearly_class",
+      "2": "derived_from_12_observed_months",
+      "255": "outside_aoi"
+    },
+    "errors": [],
+    "temporal_policy": "Complete calendar year before event_start, capped at 2021; no post-event water data.",
+    "monthly_rule": "12 observed months required. 0 wet months=non-water; 1..11=seasonal proxy; 12=persistent-water proxy. Derived proxy, not a reproduction of the official yearly classification.",
+    "limitations": "Historical water can change. Monthly fallback uses the same Landsat family and cannot repair every data gap.",
+    "yearly_native": {
+      "projection": {
+        "type": "Projection",
+        "crs": "EPSG:4326",
+        "transform": [
+          0.00026949458523585647,
+          0,
+          -180.00001488697754,
+          0,
+          -0.00026949458523585647,
+          78.00008729939917
+        ]
+      },
+      "scale_m": 30,
+      "class_histograms": {
+        "waterClass": {
+          "-9999.0": 165250.97647058795
+        }
+      },
+      "masked_value": -9999.0
+    },
+    "yearly_on_grid": {
+      "known_coverage_pct": 0.0,
+      "class_counts": {
+        "1": 0,
+        "2": 0,
+        "3": 0
+      },
+      "nonfinite_pixel_count": 1039287,
+      "unknown_pixel_count": 1039287,
+      "no_data_class_0_count": 0
+    },
+    "monthly_native": {
+      "projection": {
+        "type": "Projection",
+        "crs": "EPSG:4326",
+        "transform": [
+          0.00026949458523585647,
+          0,
+          -180.00001488697754,
+          0,
+          -0.00026949458523585647,
+          78.00008729939917
+        ]
+      },
+      "scale_m": 30,
+      "class_histograms": {
+        "observed_months": {
+          "7.0": 44200.32549019611,
+          "8.0": 121050.65098039221
+        },
+        "water_months": {
+          "0.0": 165250.97647058795
+        }
+      },
+      "masked_value": -9999.0
+    },
+    "monthly_on_grid": {
+      "known_coverage_pct": 0.0,
+      "class_counts": {
+        "1": 0,
+        "2": 0,
+        "3": 0
+      },
+      "nonfinite_pixel_count": 1039287,
+      "unknown_pixel_count": 1039287
+    },
+    "observed_month_counts_on_grid": {
+      "known_coverage_pct": 100.0,
+      "class_counts": {
+        "0": 0,
+        "1": 0,
+        "2": 0,
+        "3": 0,
+        "4": 0,
+        "5": 0,
+        "6": 0,
+        "7": 277762,
+        "8": 761525,
+        "9": 0,
+        "10": 0,
+        "11": 0,
+        "12": 0
+      },
+      "nonfinite_pixel_count": 0,
+      "unknown_pixel_count": 0
+    },
+    "combined_on_grid": {
+      "known_coverage_pct": 0.0,
+      "class_counts": {
+        "1": 0,
+        "2": 0,
+        "3": 0
+      },
+      "nonfinite_pixel_count": 1039287,
+      "unknown_pixel_count": 1039287
+    },
+    "status": "unavailable",
+    "reason": "Reference missing for some or all AOI pixels; apply the configured partial/strict policy."
+  },
+  "water_diagnostics_path": "C:\\Users\\iulia\\Desktop\\ROSPIN\\RospinSoftware\\outputs\\sentinel1_demo\\0f9e05a55e2b334f\\e4b835176c78421b98b47fef1eff1062\\water_diagnostics.json"
+}

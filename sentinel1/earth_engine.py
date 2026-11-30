@@ -9,6 +9,7 @@ from urllib3.util.retry import Retry
 
 COLLECTION = "COPERNICUS/S1_GRD"
 WATER_ASSET = "JRC/GSW1_4/YearlyHistory"
+MONTHLY_WATER_ASSET = "JRC/GSW1_4/MonthlyHistory"
 DEM_ASSET = "COPERNICUS/DEM/GLO30_2024_1"
 NODATA = -9999.0
 
@@ -75,10 +76,7 @@ def build_stack(event, observation, baseline, grid, options):
     count = old.select(band).count().rename("baseline_count")
     old_angle = old.select("angle").median().rename("baseline_angle")
     water = ee.Image.constant(0).rename("water_class")
-    if options["use_permanent_water"]:
-        water = (ee.ImageCollection(WATER_ASSET)
-                 .filter(ee.Filter.eq("year", options["water_reference_year"]))
-                 .first().select("waterClass").rename("water_class"))
+    # Referinta de apa se descarca separat; o eroare auxiliara nu pierde radarul.
     slope = ee.Image.constant(0).rename("slope")
     if options["use_dem"]:
         dem = ee.ImageCollection(DEM_ASSET).select("DEM").mosaic()
@@ -129,10 +127,48 @@ def download_stack(image, grid, band_count=7):
                             or src.crs.to_string() != grid["crs"]
                             or not src.transform.almost_equals(affine)):
                         raise ValueError("Earth Engine returned an unexpected grid")
-                    tile = src.read().astype("float32")
+                    tile = src.read(masked=True).astype("float32").filled(np.nan)
                     tile[tile == NODATA] = np.nan
                     array[:, row:row + height, col:col + width] = tile
     return array
+
+
+def yearly_water_image(year):
+    return ee.ImageCollection(WATER_ASSET).filter(ee.Filter.eq("year", year)).first().select("waterClass").toFloat()
+
+
+def monthly_water_counts(year):
+    """Numaram luni observate, fara sa transformam lipsa datelor in uscat."""
+    images = []
+    for month in range(1, 13):
+        image = ee.Image(f"{MONTHLY_WATER_ASSET}/{year}_{month:02d}").select("water")
+        observed = image.eq(1).Or(image.eq(2)).rename("observed_months")
+        wet = image.eq(2).rename("water_months")
+        images.append(observed.addBands(wet).unmask(0, False))
+    # Reducerile unei colectii trebuie sa pastreze proiectia sursei.
+    return ee.ImageCollection.fromImages(images).sum().setDefaultProjection(images[0].projection()).toFloat()
+
+
+def water_native_diagnostics(image, event, max_pixels):
+    region = ee.Geometry(event["aoi"], proj="EPSG:4326", geodesic=False)
+    projection = image.select(0).projection()
+    return {"projection": projection.getInfo(), "scale_m": 30,
+            "class_histograms": image.toFloat().unmask(NODATA, False).reduceRegion(
+                reducer=ee.Reducer.frequencyHistogram(), geometry=region,
+                crs=projection, scale=30, maxPixels=max_pixels * 2, tileScale=4,
+            ).getInfo(), "masked_value": NODATA}
+
+
+def download_water_reference(event, grid, year, monthly=False):
+    image = monthly_water_counts(year) if monthly else yearly_water_image(year)
+    # Diagnosticarea nu trebuie sa blocheze descarcarea unei surse disponibile.
+    try:
+        native = water_native_diagnostics(image, event, grid["width"] * grid["height"])
+    except Exception as error:
+        native = {"error": f"{type(error).__name__}: {error}"}
+    image = image.reproject(crs=grid["crs"], crsTransform=list(grid["transform"])[:6])
+    array = download_stack(image.toFloat().unmask(NODATA, False), grid, band_count=2 if monthly else 1)
+    return array, native
 
 
 def landcover_source(event_start):

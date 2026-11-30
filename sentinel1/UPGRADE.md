@@ -1,4 +1,4 @@
-# Install version 0.3.0
+# Install version 0.4.0
 
 The archive contains a complete `sentinel1` package. It does not contain your old notebooks, Sentinel-2 code, outputs, credentials or database files.
 
@@ -11,12 +11,12 @@ The archive contains a complete `sentinel1` package. It does not contain your ol
 .\.venv\Scripts\python.exe -m pytest .\sentinel1\tests -q
 ```
 
-There are 74 local tests, including one optional Streamlit test. Without Streamlit that test is skipped. No Earth Engine login is needed for these tests.
+There are 85 local tests, including two optional Streamlit tests. Without Streamlit those tests are skipped. No Earth Engine login is needed for these tests.
 
 4. Run the real Valencia example using your existing login:
 
 ```powershell
-.\.venv\Scripts\python.exe -m sentinel1.run --event .\sentinel1\examples\valencia.json --output .\outputs\sentinel1_v030 --project floodlens-b7eb1
+.\.venv\Scripts\python.exe -m sentinel1.run --event .\sentinel1\examples\valencia.json --output .\outputs\sentinel1_final --project floodlens-b7eb1
 ```
 
 If authentication has expired, run `python -c "import ee; ee.Authenticate()"` using the same virtual-environment Python executable before retrying.
@@ -40,7 +40,7 @@ from sentinel1 import process_sentinel1
 # Autentificarea interactiva se face separat, o singura data.
 ee.Initialize(project="floodlens-b7eb1")
 event = json.loads(Path("sentinel1/examples/valencia.json").read_text())
-result = process_sentinel1(event, "outputs/sentinel1_v030")
+result = process_sentinel1(event, "outputs/sentinel1_final")
 print(result["status"], result["reason"])
 for observation in result["observations"]:
     print(observation["acquired_at"], observation["quality"])
@@ -50,7 +50,7 @@ Keep the same agreed signature: `process_sentinel1(event, output_dir)`. Other te
 
 ## Check the result
 
-- Confirm `pipeline_version` is `0.3.0`.
+- Confirm `pipeline_version` is `0.4.0`.
 - Read `quality.threshold`: requested/used method, selected ceiling and fallback reason.
 - Compare `water_screened_valid_pixel_count` with `water_unscreened_valid_pixel_count`.
 - Inspect `remaining_pixels_after_checks` and `quality_flags.tif` to understand grey areas.
@@ -70,6 +70,20 @@ Local tests cover Python logic, mocked Earth Engine graph construction, actual l
 - **Threshold sampling buffer** applies only to tile Otsu. It improves available sampling context but does not enlarge exported flood coverage. Reduce it if the buffered grid exceeds the pixel limit.
 - **Add urban/vegetation limitation layer** uses historical ESA WorldCover and displays its source year and coverage. The coloured layer warns about interpretation limits; it is not a flood map.
 - The result shows per-band detections, comparison classes and land-cover context. Blue/orange disagreements are retained; purple means both detectors mark potential flooding, not confirmed flooding.
-- Integrators must include `band` and `format` when identifying layers. Filter `primary=true` to select old primary products. There are normally 18 layers per observation with both features enabled, rather than six. Do not hardcode that count.
+- Integrators must include `band` and `format` when identifying layers. Filter `primary=true` to select old primary products. There are normally 20 layers per observation with both features enabled, rather than six. Do not hardcode that count.
 
 The live download and real-world accuracy of this version need your Earth Engine account and reference assessment. Synthetic tests and offline EE graph checks cannot prove scientific accuracy.
+
+
+## Final handoff changes
+
+Version 0.4.0 adds `water_reference.py`, automatic `water_diagnostics.json`,
+12-observed-month fallback for missing historical reference pixels, two provenance
+rasters, and quality bit 16384. Auxiliary water errors no longer fail the radar
+stack. Remaining missing references still follow the selected partial/strict policy.
+The fallback is a historical proxy and is never presented as the official annual
+classification. Its use is visible in metadata and keeps the result partial.
+
+The archive is the complete source package: replace matching files, not the whole
+repository. Hand your teammate `HANDOFF.md` and the package. Uploads, scheduling,
+Supabase/database changes and exposure calculations remain their responsibility.

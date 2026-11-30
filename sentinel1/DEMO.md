@@ -2,7 +2,7 @@
 
 This separate Streamlit page calls the real `process_sentinel1(event, output_dir)` function. It is a local teaching/demo tool, not the shared React map or a deployment on Netlify. No database writes, scheduling, uploads, EMS comparisons or exposure calculations are included.
 
-Use all package files from the version 0.3.0 archive together, including `analysis.py` and the updated requirements. Back up your existing folder before replacing matching files; keep any personal notebooks.
+Use all package files from the version 0.4.0 archive together, including `analysis.py` and the updated requirements. Back up your existing folder before replacing matching files; keep any personal notebooks.
 
 From the repository root in PowerShell:
 
@@ -34,6 +34,6 @@ Output folders are relative to the repository root unless an absolute path is su
 
 Comments in the Python file are in Romanian. The interface is in English to match the current app. `st.form` collects the inputs; `st.form_submit_button` triggers processing; `st.session_state` preserves the returned dictionary across UI interactions; `st.download_button` exposes the already-generated files.
 
-UI verification uses Streamlit AppTest with mocked Earth Engine access and synthetic radar arrays through the real local pipeline. Version 0.3.0 has not been run against live Earth Engine here. Earlier versions 0.1.1 and 0.2.0 were run by the user; that does not validate the new filters or server execution.
+UI verification uses Streamlit AppTest with mocked Earth Engine access and synthetic radar arrays through the real local pipeline. Version 0.4.0 has not been run against live Earth Engine here. Earlier versions 0.1.1 and 0.2.0 were run by the user; that does not validate the new filters or server execution.
 
 The demo also displays per-band counts, both radar previews and masks, VV/VH comparison colours and a spatial urban/vegetation context preview. Agreement is not accuracy. Downloads are identified by layer type, band and format to avoid duplicate UI keys.
