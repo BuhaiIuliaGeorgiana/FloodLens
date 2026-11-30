@@ -1,5 +1,9 @@
-import { useState } from "react";
-import { MapContainer, TileLayer, CircleMarker, useMapEvents } from "react-leaflet";
+import StreetSuggestions from "./StreetSuggestions";
+import { locatePlace } from "../services/geocodeService";
+import { normalize } from "../utils/places";
+import countyBounds from "../data/countyBounds.json";
+import { useEffect, useId, useState } from "react";
+import { MapContainer, TileLayer, CircleMarker, useMap, useMapEvents } from "react-leaflet";
 import { addressOf, saveProperty, removeProperty } from "../services/propertyService";
 
 const fields = [
@@ -14,10 +18,55 @@ function ChoosePoint({ onChange }) {
     return null;
 }
 
-export default function PropertyEditor({ companyId, client, rows, isAdmin, reload }) {
+function AddressFocus({ target, onError }) {
+    const map = useMap();
+    useEffect(() => {
+        if (!target) return;
+        const controller = new AbortController();
+        const bounds = countyBounds[target.county];
+        if (bounds) map.fitBounds(bounds, { padding: [12, 12] });
+        if (target.locality) {
+            locatePlace(target.county, target.locality, controller.signal).then(result => {
+                if (controller.signal.aborted) return;
+                if (result) map.fitBounds(result, { maxZoom: 15, padding: [12, 12] });
+                else onError("Localitatea nu a putut fi poziționată. Poți alege manual punctul pe hartă.");
+            }).catch(() => {
+                if (!controller.signal.aborted) onError("Localizarea automată este indisponibilă. Poți alege manual punctul.");
+            });
+        }
+        return () => controller.abort();
+    }, [target, map, onError]);
+    return null;
+}
+
+export default function PropertyEditor({ companyId, client, rows, companyProperties = rows, isAdmin, reload }) {
     const [editing, setEditing] = useState(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
+    const [target, setTarget] = useState(null);
+    const [places, setPlaces] = useState(null);
+    const streetList = useId();
+    const romanian = normalize(editing?.country ?? "") === "romania";
+    useEffect(() => {
+        if (romanian) import("../data/romania.json").then(data => setPlaces(data.default)).catch(() => setPlaces(null));
+    }, [romanian]);
+    function openEditor(row) {
+        setTarget(null);
+        setError("");
+        setEditing(row);
+    }
+    function choosePlace(key, value) {
+        const next = { ...editing, [key]: value, street: "", street_number: "", latitude: "", longitude: "" };
+        if (key === "county") next.locality = "";
+        setEditing(next);
+        setError("");
+        setTarget({ county: next.county, locality: next.locality });
+    }
+    const streets = [...new Set(companyProperties.filter(row =>
+        normalize(row.country ?? "") === normalize(editing?.country ?? "") &&
+        normalize(row.county ?? "") === normalize(editing?.county ?? "") &&
+        normalize(row.locality ?? "") === normalize(editing?.locality ?? "")
+    ).map(row => row.street).filter(Boolean))].sort((a,b) => a.localeCompare(b,"ro"));
     const coordinates = editing?.latitude !== "" && editing?.longitude !== ""
         && editing?.latitude != null && editing?.longitude != null
         && Math.abs(Number(editing.latitude)) <= 90 && Math.abs(Number(editing.longitude)) <= 180
@@ -59,7 +108,7 @@ export default function PropertyEditor({ companyId, client, rows, isAdmin, reloa
             <strong>{row.name}</strong> · {types[row.property_type]} · {addressOf(row)}
             <p>{row.latitude == null ? "Fără coordonate" : `${row.latitude}, ${row.longitude} · ${row.location_verified ? "Poziție confirmată" : "Localizare de verificat"}`}</p>
             {isAdmin && <div className="flex flex-wrap gap-2">
-                <button className="btn btn-secondary btn-sm" disabled={busy} onClick={() => setEditing(row)}>Editează</button>
+                <button className="btn btn-secondary btn-sm" disabled={busy} onClick={() => openEditor(row)}>Editează</button>
                 {!row.location_verified && row.latitude != null && <button className="btn btn-secondary btn-sm" disabled={busy}
                     onClick={() => {
                         if (window.confirm(`Confirmi poziția ${row.latitude}, ${row.longitude} pentru ${row.name}?`))
@@ -73,12 +122,21 @@ export default function PropertyEditor({ companyId, client, rows, isAdmin, reloa
                 }}>Șterge</button>
             </div>}
         </li>)}</ul>
-        {isAdmin && !editing && <button className="btn" disabled={busy} onClick={() => setEditing({ country: "România", property_type: "other" })}>Proprietate nouă</button>}
+        {isAdmin && !editing && <button className="btn" disabled={busy} onClick={() => openEditor({ country: "România", property_type: "other" })}>Proprietate nouă</button>}
         {isAdmin && editing && <form onSubmit={submit} className="grid gap-3">
             <fieldset disabled={busy} className="fieldset">
                 {fields.map(([key, label, length, required]) => <label className="field" key={key}>{label}
-                    <input required={required} maxLength={length} value={editing[key] ?? ""}
-                        onChange={e => setEditing({ ...editing, [key]: e.target.value })}/></label>)}
+                    {romanian && places && ["county", "locality"].includes(key) ?
+                        <select required disabled={key === "locality" && !editing.county && !editing.locality} value={editing[key] ?? ""}
+                            onChange={e => choosePlace(key, e.target.value)}>
+                            <option value="">Alege {key === "county" ? "județul" : "localitatea"}</option>
+                            {[...new Set([editing[key], ...(key === "county" ? Object.keys(places) : places[editing.county] ?? [])].filter(Boolean))].map(name =>
+                                <option key={name}>{name}</option>)}
+                        </select> :
+                    <input list={key === "street" ? streetList : undefined} required={required} maxLength={length} value={editing[key] ?? ""}
+                        onChange={e => setEditing({ ...editing, [key]: e.target.value })}/>}</label>)}
+                <StreetSuggestions key={[editing.country,editing.county,editing.locality].join("|")} id={streetList}
+                    county={editing.county} locality={editing.locality} known={streets} lookup={romanian}/>
                 <label className="field">Tip<select value={editing.property_type} onChange={e => setEditing({ ...editing, property_type: e.target.value })}>
                     {Object.entries(types).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </select></label>
@@ -89,6 +147,7 @@ export default function PropertyEditor({ companyId, client, rows, isAdmin, reloa
             <p>Alege punctul pe hartă sau introdu coordonatele.</p>
             <MapContainer key={editing.id ?? "new"} center={coordinates ?? [45.94, 25]} zoom={coordinates ? 15 : 6} style={{ height: 280 }}>
                 <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution="&copy; OpenStreetMap contributors"/>
+                <AddressFocus target={target} onError={setError}/>
                 <ChoosePoint onChange={point => { if (!busy) setEditing({ ...editing, latitude: point.lat.toFixed(7), longitude: point.lng.toFixed(7) }); }}/>
                 {coordinates && <CircleMarker center={coordinates} radius={7}/>}
             </MapContainer>

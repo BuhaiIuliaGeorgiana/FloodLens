@@ -1,5 +1,7 @@
 const labels = {
-    observation_id: "Observație", acquired_at: "Achiziție", status: "Stare", reason: "Detalii",
+    comparison:"Orbită și polarizări", band_comparison:"Acord VV/VH", band_results:"Rezultate pe benzi",
+    filters:"Filtre aplicate", threshold:"Alegerea pragului", landcover_breakdown:"Rezultate după acoperirea terenului",
+    settings:"Parametrii detecției", observation_id: "Observație", acquired_at: "Achiziție", status: "Stare", reason: "Detalii",
     scene_ids: "Scene de eveniment", baseline_scene_ids: "Scene de referință",
     valid_coverage_pct: "Acoperire validă (%)", valid_pixel_count: "Pixeli valizi",
     potential_flood_pixel_count: "Pixeli potențial inundați", warnings: "Avertismente",
@@ -13,6 +15,7 @@ function Fields({ data }) {
         if (value == null || value === "" || (Array.isArray(value) && !value.length)) return null;
         return <div key={field} className="break-words"><dt className="font-semibold">{label}</dt>
             <dd>{Array.isArray(value) ? <ul>{value.map((text, i) => <li key={i}>{text}</li>)}</ul> :
+                typeof value === "object" ? <details><summary>Vezi valori</summary><pre className="overflow-auto whitespace-pre-wrap">{JSON.stringify(value,null,2)}</pre></details> :
                 typeof value === "number" ? value.toLocaleString("ro-RO", {maximumFractionDigits:2}) : value}</dd></div>;
     })}</dl>;
 }

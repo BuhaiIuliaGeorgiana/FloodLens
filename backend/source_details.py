@@ -13,9 +13,14 @@ def save_sentinel_details(run_id, *results):
             item["observations"] = []
             for obs in result.get("observations") or []:
                 row = pick(obs, ("observation_id", "acquired_at", "status", "reason",
-                                 "scene_ids", "baseline_scene_ids"))
+                                 "scene_ids", "baseline_scene_ids", "comparison", "band_comparison"))
+                row["band_results"] = {band: pick(values, ("valid_pixel_count", "potential_flood_pixel_count"))
+                                       for band, values in (obs.get("band_results") or {}).items()}
                 row.update(pick(obs.get("quality") or {}, ("valid_coverage_pct", "valid_pixel_count",
                                 "potential_flood_pixel_count", "warnings")))
+                row.update(pick(obs.get("quality") or {}, ("filters", "threshold", "landcover_breakdown")))
+                row["settings"] = pick(obs.get("effective_settings") or {}, (
+                    "band", "water_db", "drop_db", "threshold_method", "min_patch_area_m2", "speckle_filter"))
                 item["observations"].append(row)
         else:
             meta = result.get("metadata") or {}
