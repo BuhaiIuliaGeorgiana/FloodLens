@@ -75,7 +75,7 @@ function Clients({company,isAdmin}) {
         {(error || propertyError) && <p role="alert">{error || propertyError}</p>}
         {rows && properties && <button className="btn btn-secondary justify-self-start" onClick={exportClients}>Exportă Excel</button>}
         {activeClient && properties && <PropertyEditor key={activeClient.id} client={activeClient}
-            companyId={company.id} isAdmin={isAdmin} rows={properties.filter(row => row.client_id === activeClient.id)}
+            companyProperties={properties} companyId={company.id} isAdmin={isAdmin} rows={properties.filter(row => row.client_id === activeClient.id)}
             reload={reloadProperties}/>}
         <section className="card" aria-label="Lista clienților">
             <div className="card-header"><h2 className="card-title">Lista clienților <span className="badge badge-muted align-middle">{rows?.length ?? 0}</span></h2>

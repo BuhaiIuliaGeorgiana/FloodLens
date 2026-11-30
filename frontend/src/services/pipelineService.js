@@ -51,7 +51,7 @@ export async function getLatestRun(eventId){
 
     const {data,error} = await supabase
         .from("pipeline_runs")
-        .select("id, status, source_status, message, created_at, updated_at")
+        .select("id, status, source_status, source_details, message, created_at, updated_at")
         .eq("event_id", eventId)
         .order("created_at", {ascending: false})
         .limit(1)

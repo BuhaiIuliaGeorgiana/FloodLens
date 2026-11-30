@@ -1,3 +1,5 @@
+import { layerLabel, periodLabel } from "../utils/sentinelLabels";
+import { ProductFile } from "../components/SentinelMapLayer";
 import ProcessingPanel from "../components/ProcessingPanel";
 import { useAuth } from "../hooks/useAuth";
 import EventPropertyAnalysis from "../components/EventPropertyAnalysis";
@@ -22,10 +24,11 @@ function EventPage({ slug, processingError }){
     const [selectedRun, setSelectedRun] = useState("");
     const runs = useMemo(() => {
         const ids = new Set((loadedEvent?.event_layers ?? []).map(layer => layer.run_id));
-        return (loadedEvent?.pipeline_runs ?? []).filter(run => ids.has(run.id))
+        return (loadedEvent?.pipeline_runs ?? []).filter(run => ids.has(run.id) || run.sentinel_products?.length)
             .sort((a,b) => b.created_at.localeCompare(a.created_at));
     }, [loadedEvent]);
     const shown = runs.find(r => r.id === selectedRun) ?? runs[0];
+    const products = useMemo(() => (shown?.sentinel_products ?? []).map(p => ({...p, privateProduct:true})), [shown]);
     const event = useMemo(() => !shown ? loadedEvent : {...loadedEvent,
         event_layers: loadedEvent.event_layers.filter(l => !l.run_id || l.run_id === shown.id ||
             (!l.acquired_at && !l.observation_id && l.status === "available"))}, [loadedEvent, shown]);
@@ -85,6 +88,11 @@ function EventPage({ slug, processingError }){
     };
 }, [event]);
 
+    const mapProducts = useMemo(() => [
+        ...(event?.event_layers ?? []).filter(l => l.kind === "geojson" && l.status === "available" &&
+            ["sentinel1","sentinel2"].includes(String(l.source).toLowerCase().replace(/[-_ ]/g,"")) && l.storage_path),
+        ...products.filter(p => p.storage_path && (p.format === "geojson" || ((p.format === "png" || p.preview_path) && p.bounds)))
+    ], [event, products]);
     if(loading){
         return <p className="loading">Se încarcă evenimentul…</p>;
     }
@@ -144,18 +152,23 @@ function EventPage({ slug, processingError }){
                     </select>
                 </label>}
                 {/* Display the event zone, real roads and EMS flood zones */}
-                {(event.aoi_geojson || roadsLayer || emsLayers.length > 0 || imageLayers.length > 0) && (
+                {(event.aoi_geojson || roadsLayer || emsLayers.length > 0 || imageLayers.length > 0 || mapProducts.length > 0) && (
                     <EventMap
                         properties={event.visibility === "private" && membership?.company_id === event.company_id && membership?.profile_complete && propertyMarkers?.eventId === event.id ? propertyMarkers.rows : []}
                         aoi={event.aoi_geojson}
                         roadsLayer={roadsLayer}
                         emsLayers={emsLayers}
+                        mapProducts={mapProducts}
                         imageLayers={imageLayers}
                     />
                 )}
 
                 {event.visibility === "private" && membership?.company_id === event.company_id && membership?.profile_complete &&
                     <EventPropertyAnalysis event={event} onMarkers={setPropertyMarkers}/>}
+                {products.length > 0 && <details className="card">
+                    <summary>Produse Sentinel suplimentare ({products.length})</summary>
+                    <ul className="grid gap-3 mt-3">{products.map((p,i) => <ProductFile key={p.storage_path ?? i} product={p}/>)}</ul>
+                </details>}
                 <section className="card">
                     <div className="card-header"><h2 className="card-title">Straturi de date</h2>
                         <span className="badge badge-muted">{layers.length}</span></div>
@@ -181,13 +194,13 @@ function EventPage({ slug, processingError }){
                             return(
                                 <li key={layer.id} className="grid content-start gap-1.5 rounded-lg border border-line p-4 text-sm [&_p]:text-muted">
                                     <div className="flex items-center justify-between gap-2">
-                                        <h3 className="text-[0.95rem]">{layer.source}</h3>
+                                        <h3 className="text-[0.95rem]">{layerLabel(layer)}</h3>
                                         <span className={`badge ${layer.status === "available" ? "badge-success" : layer.status === "unavailable" ? "badge-danger" : "badge-muted"}`}>
                                             {STATUS_LABELS[layer.status] ?? layer.status}
                                         </span>
                                     </div>
 
-                                    <p>Perioadă: {layer.period ?? "Static"}</p>
+                                    <p>Perioadă: {periodLabel(layer.period) ?? "Static"}</p>
                                     <p>Tip: {layer.layer_type}</p>
                                     {layer.acquired_at && <p>Achiziție: {new Date(layer.acquired_at).toLocaleString("ro-RO", {timeZone:"UTC"})} UTC</p>}
                                     {layer.observation_id && <p className="break-all">{layer.observation_id}</p>}
