@@ -1,4 +1,7 @@
 """Small AOI Overpass fallback; reconstruct ways and multipolygon buildings with GDAL."""
+import logging
+import os
+from urllib.parse import urlsplit
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from xml.etree import ElementTree
@@ -9,12 +12,12 @@ import requests
 from .geo_utils import OsmDataError, clean
 
 
-def _download(bbox, path):
+def _download_once(bbox, path, endpoint):
     west, south, east, north = bbox
     bounds = f"{south},{west},{north},{east}"
     query = (f'[out:xml][timeout:45];(way["highway"]({bounds});way["building"]({bounds});'
              f'relation["type"="multipolygon"]["building"]({bounds}););(._;>>;);out body;')
-    with requests.post("https://overpass-api.de/api/interpreter", data={"data": query},
+    with requests.post(endpoint, data={"data": query},
                        headers={"User-Agent": "FloodLens/1.0 OSM event layers"},
                        timeout=(10, 65), stream=True) as response:
         response.raise_for_status()
@@ -35,6 +38,32 @@ def _download(bbox, path):
                 raise OsmDataError(f"Overpass: {elem.text or 'răspuns incomplet'}")
             if elem.tag in {"node", "way", "relation"}:
                 root.clear()
+
+
+def _download(bbox, path):
+    defaults = "https://overpass-api.de/api/interpreter,https://overpass.private.coffee/api/interpreter"
+    endpoints = list(dict.fromkeys(url.strip() for url in os.getenv("OSM_OVERPASS_URLS", defaults).split(",") if url.strip()))
+    if not endpoints:
+        raise OsmDataError("Nicio instanță Overpass configurată.")
+    failures = []
+    for endpoint in endpoints:
+        host = urlsplit(endpoint).hostname
+        if not host or urlsplit(endpoint).scheme != "https":
+            raise OsmDataError("OSM_OVERPASS_URLS trebuie să conțină adrese HTTPS.")
+        try:
+            _download_once(bbox, path, endpoint)
+            logging.info("OSM download complete: %s", host)
+            return
+        except requests.HTTPError as error:
+            status = error.response.status_code
+            if status < 500 and status not in (408, 429):
+                raise
+            reason = f"HTTP {status}"
+        except (requests.ConnectionError, requests.Timeout, requests.exceptions.ChunkedEncodingError) as error:
+            reason = type(error).__name__
+        failures.append(f"{host}: {reason}")
+        logging.warning("OSM connection failed: %s (%s)", host, reason)
+    raise OsmDataError("Sursele Overpass nu au răspuns: " + ", ".join(failures))
 
 
 def online_features(bbox):
