@@ -29,8 +29,8 @@ def process_sentinel2(event: Dict[str, Any], output_dir: str) -> Dict[str, Any]:
     os.makedirs(output_dir, exist_ok=True)
     
     # 1. Initialize Earth Engine
-    project_id = event.get("project_id", None)
-    init_earth_engine(project_id)
+    if not event.get("earth_engine_initialized", False):
+        init_earth_engine(event.get("project_id"))
     
     # Parse Geometry & Grid
     geom_type = event.get("geometry_type", "Polygon")
