@@ -11,7 +11,7 @@ from sentinel1.pipeline import process_sentinel1
 from pipelines.osm.fetch_osm import fetch_osm
 from pipelines.osm.exposure import calculate_exposure
 
-_s2_module = importlib.import_module("sentinel2-pechea.pipeline")
+_s2_module = importlib.import_module("sentinel2.pipeline")
 process_sentinel2 = _s2_module.process_sentinel2
 
 
