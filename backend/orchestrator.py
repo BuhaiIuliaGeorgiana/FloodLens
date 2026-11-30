@@ -7,6 +7,7 @@ from shapely.geometry import shape
 
 from .config import OUTPUT_DIR
 from .exporter import export_results
+from .source_details import save_sentinel_details
 from .supabase_client import get_event, update_pipeline_run
 
 from sentinel1.pipeline import process_sentinel1
@@ -199,6 +200,8 @@ def run_event_pipeline(event_id: str, run_id: str) -> None:
             results.get(source) or {"source": source, "status": "failed", "reason": ee_error, "observations": []}
             for source in ("sentinel1", "sentinel2")
         )
+        # Ambele surse s-au încheiat aici; salvăm detaliile lor o singură dată.
+        save_sentinel_details(run_id, s1_result, s2_result)
         osm_result = results["osm"]
 
 

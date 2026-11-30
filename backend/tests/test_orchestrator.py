@@ -27,6 +27,8 @@ def test_sources_run_concurrently_and_statuses_are_kept(monkeypatch, tmp_path):
     monkeypatch.setattr(orchestrator, "fetch_osm", source("osm", "failed"))
     monkeypatch.setattr(orchestrator, "get_event", lambda event_id: EVENT)
     monkeypatch.setattr(orchestrator, "export_results", lambda *args, **kwargs: 0)
+    saved = []
+    monkeypatch.setattr(orchestrator, "save_sentinel_details", lambda run_id, *results: saved.append(results))
     monkeypatch.setattr(orchestrator, "update_pipeline_run", lambda run_id, **kwargs: updates.append(kwargs))
     monkeypatch.setattr(orchestrator, "OUTPUT_DIR", tmp_path)
     monkeypatch.setenv("EE_PROJECT", "test")
@@ -40,6 +42,8 @@ def test_sources_run_concurrently_and_statuses_are_kept(monkeypatch, tmp_path):
     final = updates[-1]
     assert final["source_status"] == {"sentinel1": "partial", "sentinel2": "ready", "osm": "failed"}
     assert final["status"] == "partial"
+    # Detaliile Sentinel se salvează o dată, după ce ambele surse s-au încheiat.
+    assert [[r["source"] for r in results] for results in saved] == [["sentinel1", "sentinel2"]]
     # Fiecare actualizare trimite o copie, nu dicționarul modificat ulterior.
     statuses = [u["source_status"] for u in updates if "source_status" in u]
     assert any(s.get("sentinel1") == "processing" for s in statuses)
