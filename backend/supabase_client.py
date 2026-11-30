@@ -7,7 +7,7 @@ supabase: Client = create_client(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 def get_event(event_id: str) -> dict | None:
     res = (
         supabase.table("flood_events")
-        .select("id, slug, title, started_at, ended_at, aoi_geojson, visibility, created_by")
+        .select("id, slug, title, started_at, ended_at, aoi_geojson, visibility, created_by, company_id")
         .eq("id", event_id)
         .maybe_single()
         .execute()
@@ -78,3 +78,4 @@ def upload_file(local_path: Path, storage_path: str, content_type: str = "applic
 
 def insert_event_layer(layer_row: dict) -> None:
     supabase.table("event_layers").insert(layer_row).execute()
+

@@ -29,6 +29,9 @@ def build_pipeline_event(db_event: dict) -> dict:
 
     if db_event.get("ended_at"):
         search_end = datetime.fromisoformat(db_event["ended_at"].replace("Z", "+00:00"))
+        # Formularul salvează zilele la miezul nopții, iar căutarea are capăt exclusiv.
+        if search_end.hour == search_end.minute == search_end.second == search_end.microsecond == 0:
+            search_end += timedelta(days=1)
     else:
         search_end = datetime.now(timezone.utc)
 
@@ -53,7 +56,7 @@ def build_pipeline_event(db_event: dict) -> dict:
         "before_start": baseline_start.strftime("%Y-%m-%d"),
         "before_end": event_start.strftime("%Y-%m-%d"),
         "during_start": event_start.strftime("%Y-%m-%d"),
-        "during_end": search_end.strftime("%Y-%m-%d"),
+        "during_end": search_end.isoformat().replace("+00:00", "Z"),
     }
 
 
@@ -137,7 +140,7 @@ def run_event_pipeline(event_id: str, run_id: str) -> None:
 
         event = build_pipeline_event(db_event)
         aoi_bounds = list(shape(event["aoi"]).bounds)
-        out_dir = str(OUTPUT_DIR / event["slug"])
+        out_dir = str(OUTPUT_DIR / event["slug"] / run_id)
         source_status: dict[str, str] = {}
 
         try:
@@ -162,15 +165,6 @@ def run_event_pipeline(event_id: str, run_id: str) -> None:
         exposure_results = None
         exposure_results = _run_exposure(event, all_observations, osm_result, out_dir, source_status, run_id)
         for res in [s1_result, s2_result, osm_result, *exposure_results]:
-            if res:
-                export_results(
-                    event_id,
-                    run_id,
-                    event["slug"],
-                    res,
-                    default_bounds=aoi_bounds,
-                )
-        for res in (s1_result, s2_result, osm_result, *exposure_results):
             if res:
                 export_results(
                     event_id,

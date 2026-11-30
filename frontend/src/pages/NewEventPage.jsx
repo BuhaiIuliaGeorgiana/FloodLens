@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router";
 import AoiDrawMap from "../components/AoiDrawMap";
 import Combobox from "../components/Combobox";
 import { createEvent } from "../services/eventService";
+import { startProcessing } from "../services/pipelineService";
 import { useCompany } from "../hooks/useCompany";
 import { describePoint, locatePlace } from "../services/geocodeService";
 import { polygonAreaKm2, polygonLeafletBounds } from "../utils/geo";
@@ -153,7 +154,14 @@ function NewEventPage(){
                 companyId:forCompany ? company?.id : null,
             });
 
-            navigate(`/events/${created.slug}`);
+            let processingError = "";
+            try {
+                await startProcessing(created.id);
+            } catch (err) {
+                processingError = err.message;
+            }
+
+            navigate(`/events/${created.slug}`, { state: { processingError } });
         }catch(err){
             setError(err.message || "Evenimentul nu a putut fi salvat.");
         }finally{

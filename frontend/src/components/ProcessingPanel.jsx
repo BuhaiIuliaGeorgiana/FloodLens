@@ -48,7 +48,7 @@ function ProcessingPanel({ eventId, onRunFinished }){
         onRunFinishedRef.current = onRunFinished;
     }, [onRunFinished]);
 
-    const isActive = run && ACTIVE_STATUSES.includes(run.status);
+    const isActive = ACTIVE_STATUSES.includes(run?.status);
 
     // Load the latest run, then keep checking while it is active
     useEffect(() => {
@@ -81,6 +81,7 @@ function ProcessingPanel({ eventId, onRunFinished }){
             }catch(err){
                 if(!ignore){
                     setError(err.message);
+                    if (ACTIVE_STATUSES.includes(previousStatus.current)) timer = setTimeout(loadRun, POLL_INTERVAL_MS);
                 }
             }finally{
                 if(!ignore){
@@ -126,8 +127,8 @@ function ProcessingPanel({ eventId, onRunFinished }){
     const sources = Object.entries(run?.source_status ?? {});
 
     return(
-        <section>
-            <h2>Processing</h2>
+        <section className="card grid gap-3">
+            <h2>Procesarea evenimentului</h2>
 
             {loading && <p>Loading status...</p>}
 
@@ -159,17 +160,18 @@ function ProcessingPanel({ eventId, onRunFinished }){
 
             {user && (
                 <button
+                    className="btn justify-self-start"
                     onClick={handleProcess}
                     disabled={!isPipelineConfigured || starting || isActive}
                 >
                     {starting
                         ? "Starting..."
-                        : run ? "Actualizeaza" : "Proceseaza"}
+                        : run ? "Actualizează datele" : "Procesează evenimentul"}
                 </button>
             )}
 
             {user && !isPipelineConfigured && (
-                <p>Processing service not configured yet.</p>
+                <p>Configurează VITE_PIPELINE_URL pentru a porni procesarea.</p>
             )}
 
             {error && <p role="alert">{error}</p>}

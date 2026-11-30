@@ -12,27 +12,37 @@ export const ACTIVE_STATUSES = ["queued", "processing"];
 // The user's access token is sent so the service can check who asked.
 export async function startProcessing(eventId){
     if(!isPipelineConfigured){
-        throw new Error("Processing service not configured yet.");
+        throw new Error("Serviciul de procesare nu este configurat.");
     }
 
     const {data: {session}} = await supabase.auth.getSession();
 
-    const response = await fetch(
-        `${PIPELINE_URL.replace(/\/+$/, "")}/events/${eventId}/process`,
-        {
-            method: "POST",
-            headers: session
-                ? { Authorization: `Bearer ${session.access_token}` }
-                : {},
-        }
-    );
+    if (!session?.access_token) {
+        throw new Error("Autentifică-te din nou pentru a porni procesarea.");
+    }
+
+    let response;
+    try {
+        response = await fetch(
+            `${PIPELINE_URL.replace(/\/+$/, "")}/events/${eventId}/process`,
+            {
+                method: "POST",
+                headers: { Authorization: `Bearer ${session.access_token}` },
+                signal: AbortSignal.timeout(15000),
+            }
+        );
+    } catch {
+        throw new Error("Nu am putut confirma pornirea procesării. Verifică starea rulării în pagina evenimentului.");
+    }
 
     if(!response.ok){
-        throw new Error(`Processing service error (${response.status}).`);
+        const body = await response.json().catch(() => null);
+        throw new Error(typeof body?.detail === "string" ? body.detail : `Serviciul de procesare a răspuns cu eroarea ${response.status}.`);
     }
 
     const data = await response.json();
 
+    if (!data.run_id) throw new Error("Serviciul nu a confirmat rularea.");
     return data.run_id;
 }
 

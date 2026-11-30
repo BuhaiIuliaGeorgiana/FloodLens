@@ -1,17 +1,20 @@
+import ProcessingPanel from "../components/ProcessingPanel";
+import { useAuth } from "../hooks/useAuth";
 import EventPropertyAnalysis from "../components/EventPropertyAnalysis";
 import { useCompany } from "../hooks/useCompany";
 
 import { supabase } from "../config/supabase";
 import { useState, useEffect, useMemo } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useLocation, useParams } from "react-router";
 import { getEventBySlug } from "../services/eventService";
 import EventMap from "../components/EventMap";
 import Icon from "../components/Icon";
 
-function PublicEventPage(){
+function EventPage({ slug, processingError }){
     const { membership } = useCompany();
+    const { user } = useAuth();
+    const [revision, setRevision] = useState(0);
     const [propertyMarkers, setPropertyMarkers] = useState(null);
-    const {slug} = useParams();
     const [event,setEvent] = useState(null);
     const [loading,setLoading] = useState(true);
     const [error,setError] = useState("");
@@ -20,7 +23,7 @@ function PublicEventPage(){
         let ignore = false;
 
         async function loadEvent(){
-            setLoading(true);
+            if (revision === 0) setLoading(true);
             setError("");
 
             try{
@@ -48,7 +51,7 @@ function PublicEventPage(){
             ignore = true;
         };
 
-    }, [slug]);
+    }, [slug, revision]);
 
     // Pick the map layers once per event, so the map
     // does not download the files again on every render
@@ -91,6 +94,11 @@ function PublicEventPage(){
 
     // Get all layers belonging to the event
     const layers = event.event_layers ?? [];
+    const ownEvent = user && event.created_by === user.id;
+    const companyAccess = membership?.company_id === event.company_id && membership?.profile_complete;
+    const canProcess = event.visibility === "private" && (event.company_id
+        ? companyAccess && (ownEvent || membership.role === "admin")
+        : ownEvent);
     const place = [event.locality, event.county].filter(Boolean).join(", ");
 
     return(
@@ -112,6 +120,11 @@ function PublicEventPage(){
             </div>
 
             <div className="grid gap-5">
+                {processingError && <p role="alert">
+                    Evenimentul a fost salvat. {processingError} Poți încerca din nou din panoul de procesare.
+                </p>}
+                {canProcess && <ProcessingPanel key={event.id} eventId={event.id}
+                    onRunFinished={() => setRevision(value => value + 1)}/>}
                 {/* Display the event zone, real roads and EMS flood zones */}
                 {(event.aoi_geojson || roadsLayer || emsLayers.length > 0 || imageLayers.length > 0) && (
                     <EventMap
@@ -189,4 +202,8 @@ function formatDay(value){
     });
 }
 
-export default PublicEventPage;
+export default function PublicEventPage() {
+    const { slug } = useParams();
+    const { state } = useLocation();
+    return <EventPage key={slug} slug={slug} processingError={state?.processingError}/>;
+}
