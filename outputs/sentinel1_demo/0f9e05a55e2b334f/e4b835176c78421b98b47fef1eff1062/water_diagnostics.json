@@ -1,0 +1,120 @@
+{
+  "requested": true,
+  "reference_year": 2021,
+  "yearly_asset": "JRC/GSW1_4/YearlyHistory",
+  "monthly_asset": "JRC/GSW1_4/MonthlyHistory",
+  "fallback_requested": true,
+  "fallback_attempted": true,
+  "fallback_pixel_count": 0,
+  "attribution": "Source: EC JRC/Google",
+  "resampling": "nearest",
+  "source_codes": {
+    "0": "unknown_reference",
+    "1": "JRC_yearly_class",
+    "2": "derived_from_12_observed_months",
+    "255": "outside_aoi"
+  },
+  "errors": [],
+  "temporal_policy": "Complete calendar year before event_start, capped at 2021; no post-event water data.",
+  "monthly_rule": "12 observed months required. 0 wet months=non-water; 1..11=seasonal proxy; 12=persistent-water proxy. Derived proxy, not a reproduction of the official yearly classification.",
+  "limitations": "Historical water can change. Monthly fallback uses the same Landsat family and cannot repair every data gap.",
+  "yearly_native": {
+    "projection": {
+      "type": "Projection",
+      "crs": "EPSG:4326",
+      "transform": [
+        0.00026949458523585647,
+        0,
+        -180.00001488697754,
+        0,
+        -0.00026949458523585647,
+        78.00008729939917
+      ]
+    },
+    "scale_m": 30,
+    "class_histograms": {
+      "waterClass": {
+        "-9999.0": 165250.97647058795
+      }
+    },
+    "masked_value": -9999.0
+  },
+  "yearly_on_grid": {
+    "known_coverage_pct": 0.0,
+    "class_counts": {
+      "1": 0,
+      "2": 0,
+      "3": 0
+    },
+    "nonfinite_pixel_count": 1039287,
+    "unknown_pixel_count": 1039287,
+    "no_data_class_0_count": 0
+  },
+  "monthly_native": {
+    "projection": {
+      "type": "Projection",
+      "crs": "EPSG:4326",
+      "transform": [
+        0.00026949458523585647,
+        0,
+        -180.00001488697754,
+        0,
+        -0.00026949458523585647,
+        78.00008729939917
+      ]
+    },
+    "scale_m": 30,
+    "class_histograms": {
+      "observed_months": {
+        "7.0": 44200.32549019611,
+        "8.0": 121050.65098039221
+      },
+      "water_months": {
+        "0.0": 165250.97647058795
+      }
+    },
+    "masked_value": -9999.0
+  },
+  "monthly_on_grid": {
+    "known_coverage_pct": 0.0,
+    "class_counts": {
+      "1": 0,
+      "2": 0,
+      "3": 0
+    },
+    "nonfinite_pixel_count": 1039287,
+    "unknown_pixel_count": 1039287
+  },
+  "observed_month_counts_on_grid": {
+    "known_coverage_pct": 100.0,
+    "class_counts": {
+      "0": 0,
+      "1": 0,
+      "2": 0,
+      "3": 0,
+      "4": 0,
+      "5": 0,
+      "6": 0,
+      "7": 277762,
+      "8": 761525,
+      "9": 0,
+      "10": 0,
+      "11": 0,
+      "12": 0
+    },
+    "nonfinite_pixel_count": 0,
+    "unknown_pixel_count": 0
+  },
+  "combined_on_grid": {
+    "known_coverage_pct": 0.0,
+    "class_counts": {
+      "1": 0,
+      "2": 0,
+      "3": 0
+    },
+    "nonfinite_pixel_count": 1039287,
+    "unknown_pixel_count": 1039287
+  },
+  "status": "unavailable",
+  "reason": "Reference missing for some or all AOI pixels; apply the configured partial/strict policy."
+}

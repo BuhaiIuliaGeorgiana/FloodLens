@@ -68,9 +68,9 @@ def test_buffer_samples_both_bands_and_exports_crop(event, tmp_path, monkeypatch
     calls=fake_access(monkeypatch)
     result=process_sentinel1(event,str(tmp_path))
     assert result['status']=='partial'
-    assert result['pipeline_version']=='0.3.0'
+    assert result['pipeline_version']=='0.4.0'
     obs=result['observations'][0]
-    assert len(obs['layers'])==18
+    assert len(obs['layers'])==20
     assert calls[0][0]=='VV' and calls[1][0]=='VH'
     assert calls[0][1:]==calls[1][1:]
     grid=make_grid(event,DEFAULTS['max_pixels'])
@@ -156,7 +156,7 @@ def test_secondary_failure_keeps_primary(event,tmp_path,monkeypatch):
     result=process_sentinel1(event,str(tmp_path));obs=result['observations'][0]
     assert result['status']=='partial'
     assert obs['band_comparison']['status']=='failed'
-    assert len(obs['layers'])==8
+    assert len(obs['layers'])==10
     assert obs['band_results']['VV']['valid_pixel_count']>0
     assert 'VH download failed' in obs['reason']
 

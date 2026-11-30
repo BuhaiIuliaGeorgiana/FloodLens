@@ -6,7 +6,7 @@
 result = process_sentinel1(event, output_dir)
 ```
 
-Version 0.3.0 detects **potential open-water flooding** using backscatter changes. It is not a validated damage or insurance-loss model. It generates local files and metadata only. Primary outputs still follow `band`; comparison products are additional outputs. No scheduler, Supabase upload, database write or frontend change is included.
+Version 0.4.0 is the final handoff package for this prototype. It detects **potential open-water flooding** using backscatter changes. It is not a validated damage or insurance-loss model. It generates local files and metadata only. Primary outputs still follow `band`; comparison products are additional outputs. No scheduler, Supabase upload or database write is included. A separate local Streamlit demo is included.
 
 ## What changed from the existing code
 
@@ -21,6 +21,8 @@ The new files form an importable Python package:
 | `comparison.py` | Buffered sampling, separate VV/VH analysis, agreement and land-cover context |
 | `analysis.py` | Optional tile Otsu, patch removal, quality flags and coverage diagnostics |
 | `diagnose_water.py` | Optional live native/grid water-reference diagnostic |
+| `water_reference.py` | Separate yearly retrieval, conservative monthly fallback and provenance |
+| `HANDOFF.md` | Short integration contract and acceptance instructions |
 | `outputs.py` | Write GeoTIFF, geographic GeoJSON, web PNG and JSON |
 | `pipeline.py` | Coordinate the steps and return the shared result |
 | `run.py` | Example command-line caller; handles authentication outside the function |
@@ -38,7 +40,7 @@ The callable interface is unchanged. The implementation adds:
 - **Urban/vegetation limitation layers.** Historical ESA WorldCover provides spatial context in TIFF and GeoJSON. It does not force urban or vegetation pixels to dry/flooded or validate radar results.
 - **Quality raster and diagnostics.** Independent exclusion counts, sequential remaining counts, water-screened and unscreened coverage, selected threshold/fallback, raw/cleaned counts, actual processing settings.
 
-These changes are implemented and locally tested, not proven accuracy improvements. No EMS data are required. They do not solve urban double-bounce flooding, vegetation, missed flood peaks or radar shadow. The JRC source-coverage problem must still be diagnosed with live access; the partial policy prevents it from silently destroying usable radar coverage.
+These changes are implemented and locally tested, not proven accuracy improvements. No EMS data are required. They do not solve urban double-bounce flooding, vegetation, missed flood peaks or radar shadow. Version 0.4.0 saves water diagnostics automatically, separates auxiliary retrieval from radar processing and tries the documented monthly fallback. It does not claim to have established the cause of the original JRC coverage gap, or guarantee that the fallback fills it.
 
 ## 1. Install and authenticate
 
@@ -136,6 +138,7 @@ Optional settings go in `event["sentinel1"]`; unknown setting names are rejected
 | `use_dem` | true | Apply Copernicus DEM slope exclusion |
 | `shadow_masks` | `{}` | Map observation IDs to aligned local shadow/layover TIFFs |
 | `missing_water_policy` | `partial` | Keep unscreened radar analysis where water reference is missing; `strict` excludes it |
+| `water_monthly_fallback` | true | Fill only missing yearly classes using a proxy requiring all 12 months observed in the same reference year |
 | `speckle_filter` | `lee` | `lee` or `none` |
 | `lee_window` | 5 | Odd window size: 3, 5 or 7 pixels |
 | `lee_enl` | 4.4 | Assumed equivalent number of looks; experimental noise parameter |
@@ -168,7 +171,7 @@ event["sentinel1"]["shadow_masks"] = {
 }
 ```
 
-The pipeline does not generate a physical shadow mask from a DEM. Without one, it returns `partial` with a specific warning. Disabling either other auxiliary filter also produces `partial`. If an enabled auxiliary asset fails to download, that observation fails rather than silently dropping the filter. Urban and vegetated flooding, bright flood returns, rough water, agricultural change and residual speckle remain limitations even with all masks.
+The pipeline does not generate a physical shadow mask from a DEM. Without one, it returns `partial` with a specific warning. Disabling water or terrain exclusion also produces `partial`. DEM download failure fails the observation. Water retrieval failure is recorded and handled using the configured partial/strict policy; WorldCover failure leaves context unknown and records a warning. Urban and vegetated flooding, bright flood returns, rough water, agricultural change and residual speckle remain limitations even with all masks.
 
 ## 5. Files and result contract
 
@@ -192,7 +195,7 @@ All layer `bounds` arrays use geographic `[west, south, east, north]`, including
 
 `valid_coverage_pct` = valid analysed AOI grid cells / all AOI grid cells × 100. The denominator includes permanent water and terrain exclusions. This is coverage, not accuracy or confidence. A valid zero-detection area remains in `valid_coverage.geojson`; missing radar/baseline areas do not. Under partial water policy, this coverage includes radar-valid pixels without water screening; use the quality flags and `water_unscreened_valid_pixel_count` to distinguish them. The land-cover limitation layer flags urban/vegetated and unknown context; it is not a detector suitability guarantee or flood label. `meets_min_coverage=false` means an AOI-wide inference should not be made even if files exist.
 
-Quality bits can overlap: 1 outside AOI; 2 missing radar; 4 insufficient baseline; 8 angle mismatch; 16 missing water reference; 32 excluded known water; 64 slope missing/excluded; 128 shadow missing/excluded; 256 no shadow mask supplied; 512 water exclusion disabled; 1024 small candidate patch removed; 2048 urban interpretation limitation; 4096 vegetated interpretation limitation; 8192 unknown land-cover context. Bits 16 (under partial), 256, 512, 1024, 2048, 4096 and 8192 are warnings, not automatically unknown pixels. Read the flood mask to determine validity. The quality raster has no nodata sentinel; bit 1 identifies outside AOI.
+Quality bits can overlap: 1 outside AOI; 2 missing radar; 4 insufficient baseline; 8 angle mismatch; 16 missing water reference; 32 excluded known water; 64 slope missing/excluded; 128 shadow missing/excluded; 256 no shadow mask supplied; 512 water exclusion disabled; 1024 small candidate patch removed; 2048 urban interpretation limitation; 4096 vegetated interpretation limitation; 8192 unknown land-cover context; 16384 monthly-derived water proxy. Bits 16 (under partial), 256, 512, 1024, 2048, 4096, 8192 and 16384 are warnings, not automatically unknown pixels. Read the flood mask to determine validity. The quality raster has no nodata sentinel; bit 1 identifies outside AOI.
 
 For example, `flags & 16 != 0` selects missing-water-reference pixels. `flags & 64 != 0` selects pixels excluded by the slope check. Counts in `exclusion_counts` are independent and overlap; `remaining_pixels_after_checks` shows the cumulative effect of checks in order.
 
@@ -251,7 +254,7 @@ To diagnose historical-water source coverage separately (requires your existing 
 .\.venv\Scripts\python.exe -m sentinel1.diagnose_water --event .\sentinel1\examples\valencia.json --project floodlens-b7eb1
 ```
 
-This prints class histograms at native spacing and on the output grid. A missing native reference is not the same as a reprojection error. Counts at different resolutions are not directly comparable; examine missing fractions and class presence. The diagnostic is read-only and is not called by production processing.
+This prints the same water-reference report that processing now saves automatically. A missing native reference is not the same as a reprojection error. Counts at different resolutions are not directly comparable; examine missing fractions and class presence. Native histograms use the source projection at 30 m; output histograms use the exact shared 10 m grid. A diagnostic failure is recorded without blocking a successful raster download.
 
 ## Version 0.3.0: buffered adaptive thresholds
 
@@ -302,3 +305,53 @@ Agreement is evaluated only where both bands are valid. `interband_iou_not_accur
 The context flags do not remove radar pixels from detection and are not a substitute for geometry-specific radar shadow. Missing or failed land-cover retrieval leaves an unknown layer, records the reason, and produces a partial result while preserving usable radar outputs. Setting `use_landcover=false` skips the download and layer export, but context remains unknown in quality flags. Class counts, source, year, coverage and per-band detection counts by category are recorded. Reports of fewer detections in a class are not recall estimates.
 
 Attribution when publishing: ESA WorldCover Consortium, CC BY 4.0. Cite [2021 v200](https://doi.org/10.5281/zenodo.7254221) or [2020 v100](https://doi.org/10.5281/zenodo.5571936) according to the recorded asset.
+
+
+## Version 0.4.0: final handoff and water-reference hardening
+
+The radar stack no longer evaluates the water asset. Water retrieval is separate,
+shared by VV/VH and all observations in a run, and cannot discard radar solely
+because the auxiliary source failed. Native and aligned diagnostics are saved to
+`water_diagnostics.json`, referenced by `water_diagnostics_path` in the manifest.
+
+The primary source remains JRC YearlyHistory. Only missing yearly pixels may use
+[JRC MonthlyHistory](https://developers.google.com/earth-engine/datasets/catalog/JRC_GSW1_4_MonthlyHistory)
+from the **same complete reference year**. Monthly values are 0 no data, 1 non-water,
+2 water. The fallback requires valid observations in all 12 months. It derives:
+
+- 0 water months: historical non-water proxy (class 1).
+- 1–11 water months: seasonal-water proxy (class 2).
+- 12 water months: persistent-water proxy (class 3).
+
+This conservative rule is our derived reference, **not a reproduction of the official
+yearly classifier**. It cannot fill every gap, can miss historical water between
+observations, and says nothing about new permanent water after the reference year.
+No missing month is silently counted as dry. Known yearly classes are never replaced.
+Disable with `water_monthly_fallback=false` for an exact yearly-only comparison.
+After both sources, missing reference pixels still follow `partial` or `strict`.
+Class 3 is excluded from detection, class 2 only if `exclude_seasonal_water=true`.
+
+Two extra GeoTIFFs are shared across observations and included in each layer list:
+
+- `water_reference.tif`: 0 unknown, 1 non-water, 2 seasonal or proxy,
+  3 permanent or proxy, 255 outside AOI.
+- `water_reference_source.tif`: 0 unknown, 1 yearly product,
+  2 monthly-derived proxy, 255 outside AOI.
+
+These reference rasters use the exact shared grid. The quality raster also marks
+monthly-proxy pixels with bit 16384. The report records errors, coverage and class
+counts before/after alignment, the reference year, and fallback usage. Outputs
+may remain `partial`; the package never changes that label merely to appear complete.
+With both bands, land cover and water screening enabled, there are normally 20
+layers per usable observation. Consumers must not depend on a fixed layer count.
+
+The form updates band-specific defaults before submission and shows the water
+report. Downloads honor GeoTIFF nodata masks as well as the explicit sentinel.
+The public function still takes only `(event, output_dir)`; no EMS or Supabase call
+was added. See `HANDOFF.md` for integration and `UPGRADE.md` for installation.
+
+Verification: 85 local tests passed, including two Streamlit interaction tests.
+The user's previous v0.3.0 log demonstrated buffered estimation, dual-band results
+and WorldCover retrieval on live data. The **new v0.4.0 monthly fallback has not
+been executed against live Earth Engine here**; it requires the user's credentials.
+No claim of validated flood-detection accuracy is made.

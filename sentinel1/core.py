@@ -24,6 +24,7 @@ DEFAULTS = {
     "adaptive_max_db": -10.0,
     "threshold_buffer_m": 2000.0, "compare_bands": True, "use_landcover": True,
     "band_thresholds": {},
+    "water_monthly_fallback": True,
 }
 
 
@@ -77,7 +78,7 @@ def validate(event):
     for key in ("min_baseline_observations", "max_pixels"):
         if type(options[key]) is not int or options[key] < 1:
             raise ValueError(f"{key} must be a positive integer")
-    for key in ("use_permanent_water", "use_dem", "exclude_seasonal_water", "compare_bands", "use_landcover"):
+    for key in ("use_permanent_water", "use_dem", "exclude_seasonal_water", "compare_bands", "use_landcover", "water_monthly_fallback"):
         if type(options[key]) is not bool:
             raise ValueError(f"{key} must be boolean")
     if not isinstance(options["shadow_masks"], dict):

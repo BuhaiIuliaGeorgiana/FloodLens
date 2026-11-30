@@ -50,6 +50,11 @@ def fake_backend(monkeypatch, records):
     monkeypatch.setattr(backend, "discover", lambda *args: records)
     monkeypatch.setattr(backend, "build_stack", lambda event, obs, baseline, grid, options: grid)
     monkeypatch.setattr(backend, "download_stack", lambda image, grid: data(grid))
+    def water(event, grid, year, monthly=False):
+        if monthly:
+            return np.full((2, *grid['inside'].shape), np.nan), {'test_source': True}
+        return backend.download_stack(grid, grid)[5:6], {'test_source': True}
+    monkeypatch.setattr(backend, "download_water_reference", water)
 
 
 def test_dates_and_fractional_boundary():
@@ -144,7 +149,7 @@ def test_export_roundtrip_and_rerun(event, tmp_path, monkeypatch):
     obs = result["observations"][0]
     assert len(obs["baseline_scene_ids"]) == 2
     assert obs["quality"]["valid_coverage_pct"] == 100
-    assert len(obs["layers"]) == 6
+    assert len(obs["layers"]) == 8
     paths = {layer["format"] + layer["layer_type"]: layer["local_path"] for layer in obs["layers"]}
     with rasterio.open(paths["geotiff" + "flood_mask"]) as src:
         assert src.nodata == 255 and src.res == (10, 10)
@@ -194,6 +199,8 @@ def test_error_does_not_look_like_missing_data(event, tmp_path, monkeypatch):
 
 def test_partial_success_keeps_other_observation(event, tmp_path, monkeypatch):
     fake_backend(monkeypatch, records() + [scene("2024-09-15", absolute=4)])
+    monkeypatch.setattr(backend, 'download_water_reference',
+                        lambda event, grid, year, monthly=False: (data(grid)[5:6], {}))
     calls = []
     def download(image, grid):
         calls.append(1)
@@ -237,7 +244,8 @@ def test_earth_engine_graph_builds_without_network(event, monkeypatch):
         image = backend.build_stack(event, groups[-1], groups[:2], grid, options)
         serialized = image.serialize()
         assert "COPERNICUS/S1_GRD" in serialized
-        assert "JRC/GSW1_4/YearlyHistory" in serialized
+        assert "JRC/GSW1_4/YearlyHistory" not in serialized
+        assert "JRC/GSW1_4/YearlyHistory" in backend.yearly_water_image(2021).serialize()
         assert "Image.reproject" in serialized
         assert "Image.reduceNeighborhood" in serialized
     finally:

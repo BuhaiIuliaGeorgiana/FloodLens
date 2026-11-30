@@ -12,6 +12,7 @@ QUALITY_BITS = {
     "shadow_excluded_or_missing": 128, "shadow_not_screened": 256,
     "water_not_requested": 512, "small_patch_removed": 1024,
     "urban_limitation": 2048, "vegetation_limitation": 4096, "landcover_unknown": 8192,
+    "water_monthly_proxy": 16384,
 }
 
 

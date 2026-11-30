@@ -22,6 +22,8 @@ st.caption("Local pipeline demo · potential flooding, not confirmed damage")
 st.info("Choose an event, run the Python function, and inspect its outputs. No EMS or Supabase connection is required.")
 
 example = json.loads((ROOT / "sentinel1/examples/pechea.json").read_text(encoding="utf-8"))
+# Selectia sta in afara formularului pentru a actualiza pragurile inainte de rulare.
+band = st.selectbox("Radar band", ["VV", "VH"])
 
 with st.form("sentinel1_event"):
     st.subheader("1 · Event")
@@ -40,7 +42,7 @@ with st.form("sentinel1_event"):
         origin_y = right.number_input("Grid origin Y", value=0.0)
         st.caption("Grid spacing is fixed at 10 m. Use the CRS and alignment agreed for this event; 10 m spacing is not the radar's effective resolution.")
         left, middle, right = st.columns(3)
-        band = left.selectbox("Radar band", ["VV", "VH"])
+        left.write(f"Primary band: {band}")
         water_db = middle.number_input("Event backscatter ceiling (dB)", value=-17.0 if band == "VV" else -23.0)
         drop_db = right.number_input("Minimum decrease (dB)", min_value=0.1, value=3.0)
         minimum = st.number_input("Minimum baseline acquisitions", min_value=1, value=2, step=1)
@@ -58,6 +60,8 @@ with st.form("sentinel1_event"):
         min_patch = st.number_input("Minimum retained patch area (m²)", min_value=0.0, value=300.0, step=100.0)
         st.caption("Tile Otsu uses suitable buffered samples, excluding known built-up/snow pixels; outputs stay inside the AOI; otherwise it records a fallback to the fixed ceiling above. Small urban AOIs may not provide suitable samples. Raw mask means before patch removal, after any speckle filter.")
         use_water = st.checkbox("Exclude permanent water when available", value=True)
+        water_fallback = st.checkbox("Try monthly historical water reference when yearly data are missing", value=True)
+        st.caption("The fallback needs 12 observed months in the reference year. It is a recorded historical proxy, not current flood evidence.")
         policy = st.selectbox("Missing water-reference policy", ["partial", "strict"])
         st.caption("Partial: keep usable radar analysis and flag the skipped water filter. Strict: leave those analysis pixels unknown. This form supplies no radar-shadow mask.")
 
@@ -84,7 +88,8 @@ if submitted:
                           "use_landcover": use_landcover,
                           "band_thresholds": {other_band: {"water_db": other_ceiling, "drop_db": other_drop}},
                           "lee_window": lee_window, "lee_enl": enl, "min_patch_area_m2": min_patch,
-                          "use_permanent_water": use_water, "missing_water_policy": policy},
+                          "use_permanent_water": use_water, "missing_water_policy": policy,
+                          "water_monthly_fallback": water_fallback},
         }
         dates, settings = validate(event)
         make_grid(event, settings["max_pixels"])
@@ -132,6 +137,7 @@ if result:
             st.json(obs["quality"].get("filters", {}))
             st.json(obs["quality"].get("threshold", {}))
             st.json(obs["quality"].get("remaining_pixels_after_checks", {}))
+            st.json(obs["quality"].get("water_reference", {}))
             st.caption(f"Valid pixels without water screening: {obs['quality'].get('water_unscreened_valid_pixel_count', 'unknown')}")
         if obs["quality"].get("meets_min_coverage") is False:
             st.error("Insufficient analysis coverage for an AOI-wide conclusion. These files are diagnostic results.")

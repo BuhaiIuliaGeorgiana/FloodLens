@@ -37,8 +37,8 @@ def test_demo_calls_function_and_preserves_results(tmp_path, monkeypatch):
     app.button[0].click().run(timeout=30)
     assert not app.exception
     result=app.session_state['s1_demo_result']
-    assert result['pipeline_version']=='0.3.0'
-    assert len(result['observations'][0]['layers'])==18
+    assert result['pipeline_version']=='0.4.0'
+    assert len(result['observations'][0]['layers'])==20
     assert result['observations'][0]['quality']['threshold']['fallback_reason']
     assert len(calls)==1
     app.run()
@@ -48,3 +48,13 @@ def test_demo_calls_function_and_preserves_results(tmp_path, monkeypatch):
     assert not app.exception
     assert 's1_demo_result' not in app.session_state
     assert len(calls)==1
+
+
+def test_demo_switch_band_updates_defaults_before_submission():
+    pytest.importorskip('streamlit')
+    from streamlit.testing.v1 import AppTest
+    app = AppTest.from_file(str(Path(__file__).parents[1]/'demo_app.py')).run()
+    next(x for x in app.selectbox if x.label=='Radar band').set_value('VH').run()
+    assert not app.exception
+    assert next(x for x in app.number_input if x.label=='Event backscatter ceiling (dB)').value == -23
+    assert next(x for x in app.number_input if x.label=='VV comparison water ceiling (dB)').value == -17

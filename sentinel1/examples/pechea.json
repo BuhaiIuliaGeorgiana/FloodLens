@@ -60,6 +60,7 @@
         "adaptive_min_db": -32,
         "adaptive_max_db": -15
       }
-    }
+    },
+    "water_monthly_fallback": true
   }
 }

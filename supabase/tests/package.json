@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {"test": "cd ../.. && node supabase/tests/access.test.mjs"},
+  "devDependencies": {"@electric-sql/pglite": "0.5.17"}
+}

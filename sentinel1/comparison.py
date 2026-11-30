@@ -3,6 +3,7 @@ import numpy as np
 from . import earth_engine as backend
 from .core import classify, context_grid, options_for_band
 from .analysis import analyze, choose_threshold, QUALITY_BITS
+from .water_reference import load_water_reference
 
 LANDCOVER_CODES = [10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 100]
 VEGETATION_CODES = [10, 20, 30, 40, 90, 95, 100]
@@ -46,8 +47,9 @@ def load_context(event, dates, grid, options):
     limitation[known] = 0
     limitation[grid['inside'] & (aoi_classes == 50)] = 1
     limitation[grid['inside'] & np.isin(aoi_classes, VEGETATION_CODES)] = 2
+    water = load_water_reference(event, grid, options)
     return {'grid': work, 'crop': crop, 'landcover': landcover,
-            'landcover_info': info, 'limitations': limitation}
+            'landcover_info': info, 'limitations': limitation, 'water': water}
 
 
 def analyze_band(event, obs, baseline, grid, context, options, band, shadow):
@@ -72,17 +74,20 @@ def analyze_band(event, obs, baseline, grid, context, options, band, shadow):
             sampling_grid={'crs': work['crs'], 'transform': list(work['transform'])[:6],
                            'width': work['width'], 'height': work['height']},
             exclusions='missing/comparability radar checks, configured slope, known built-up/snow; permanent water retained for sampling',
-            shadow_screening='Supplied shadow mask applied within AOI only; buffer is not shadow-screened.',
+            shadow_screening=('Supplied shadow mask applied within AOI only; buffer is not shadow-screened.'
+                              if shadow is not None else 'No shadow mask supplied; neither AOI nor buffer is shadow-screened.'),
             scene_scope='Same acquisition groups and scene IDs as the AOI; no unrelated buffer-only scenes added.',
         )
     # Copia elibereaza matricea mare a bufferului dupa procesarea acestei benzi.
     aoi_stack = stack[(slice(None), *crop)].copy()
     del stack
+    aoi_stack[5] = context['water']['values']
     mask, valid, raw, flags, report = analyze(aoi_stack, grid['inside'], settings, shadow, threshold)
     limitations = context['limitations']
     flags[limitations == 1] |= QUALITY_BITS['urban_limitation']
     flags[limitations == 2] |= QUALITY_BITS['vegetation_limitation']
     flags[limitations == 3] |= QUALITY_BITS['landcover_unknown']
+    flags[context['water']['source'] == 2] |= QUALITY_BITS['water_monthly_proxy']
     report['landcover_breakdown'] = stratify(mask, valid, limitations)
     coverage = float(100 * valid.sum() / grid['inside'].sum())
     report.update(valid_coverage_pct=coverage, meets_min_coverage=coverage >= options['min_coverage_pct'],
