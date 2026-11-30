@@ -1,0 +1,45 @@
+"""Sursele rulează în paralel; stările trimise în baza de date rămân complete."""
+import os
+import threading
+
+os.environ.setdefault("SUPABASE_URL", "https://example.supabase.co")
+os.environ.setdefault("SUPABASE_SERVICE_ROLE_KEY", "test-key")
+
+from backend import orchestrator  # noqa: E402
+
+EVENT = {"id": "e1", "slug": "test", "started_at": "2024-09-14T00:00:00Z", "ended_at": "2024-09-25T00:00:00Z",
+         "aoi_geojson": {"type": "Polygon", "coordinates": [[[27.9, 45.6], [28.0, 45.6], [28.0, 45.7], [27.9, 45.6]]]}}
+
+
+def test_sources_run_concurrently_and_statuses_are_kept(monkeypatch, tmp_path):
+    # Fiecare sursă așteaptă ca toate trei să fi pornit; secvențial testul ar expira.
+    started = threading.Barrier(3, timeout=5)
+    updates = []
+
+    def source(name, status):
+        def run(event, output_dir):
+            started.wait()
+            return {"source": name, "status": status, "observations": []}
+        return run
+
+    monkeypatch.setattr(orchestrator, "process_sentinel1", source("sentinel1", "partial"))
+    monkeypatch.setattr(orchestrator, "process_sentinel2", source("sentinel2", "SUCCESS"))
+    monkeypatch.setattr(orchestrator, "fetch_osm", source("osm", "failed"))
+    monkeypatch.setattr(orchestrator, "get_event", lambda event_id: EVENT)
+    monkeypatch.setattr(orchestrator, "export_results", lambda *args, **kwargs: 0)
+    monkeypatch.setattr(orchestrator, "update_pipeline_run", lambda run_id, **kwargs: updates.append(kwargs))
+    monkeypatch.setattr(orchestrator, "OUTPUT_DIR", tmp_path)
+    monkeypatch.setenv("EE_PROJECT", "test")
+    import ee
+    import google.auth
+    monkeypatch.setattr(google.auth, "default", lambda scopes: (None, None))
+    monkeypatch.setattr(ee, "Initialize", lambda **kwargs: None)
+
+    orchestrator.run_event_pipeline("e1", "r1")
+
+    final = updates[-1]
+    assert final["source_status"] == {"sentinel1": "partial", "sentinel2": "ready", "osm": "failed"}
+    assert final["status"] == "partial"
+    # Fiecare actualizare trimite o copie, nu dicționarul modificat ulterior.
+    statuses = [u["source_status"] for u in updates if "source_status" in u]
+    assert any(s.get("sentinel1") == "processing" for s in statuses)

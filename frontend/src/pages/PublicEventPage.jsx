@@ -9,6 +9,7 @@ import { Link, useLocation, useParams } from "react-router";
 import { getEventBySlug } from "../services/eventService";
 import EventMap from "../components/EventMap";
 import Icon from "../components/Icon";
+import { latestImageLayers } from "../utils/mapLayers.mjs";
 
 function EventPage({ slug, processingError }){
     const { membership } = useCompany();
@@ -68,9 +69,9 @@ function EventPage({ slug, processingError }){
             .filter((layer) => layer.layer_type === "ems_reference")
             .sort((a, b) => new Date(a.acquired_at) - new Date(b.acquired_at)),
 
-        imageLayers: available.filter(
+        imageLayers: latestImageLayers(available.filter(
             (layer) => layer.kind === "image" && layer.bounds
-        ),
+        )),
     };
 }, [event]);
 

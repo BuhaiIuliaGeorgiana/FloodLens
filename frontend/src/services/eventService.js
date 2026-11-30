@@ -32,7 +32,8 @@ export async function getEventBySlug(slug){
                     reason,
                     storage_path,
                     acquired_at,
-                    bounds
+                    bounds,
+                    run:pipeline_runs ( created_at )
                 )
         `)
         .eq("slug",slug)

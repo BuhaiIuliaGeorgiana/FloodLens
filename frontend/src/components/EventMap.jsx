@@ -11,6 +11,7 @@ import {
 
 import { supabase } from "../config/supabase";
 import { polygonLeafletBounds } from "../utils/geo";
+import { imageLabel } from "../utils/mapLayers.mjs";
 import "leaflet/dist/leaflet.css";
 
 // Used only when an event has no zone saved
@@ -76,23 +77,6 @@ function bindFloodPopup(feature, leafletLayer){
 
         leafletLayer.bindPopup(popup);
     }
-}
-function getImageLabel(layer) {
-    const path = (layer.storage_path ?? "").toLowerCase();
-
-    let band = "";
-
-    if (path.endsWith("_vv.png")) band = "VV";
-    else if (path.endsWith("_vh.png")) band = "VH";
-    else if (path.endsWith("_mndwi.png")) band = "MNDWI";
-    else if (path.endsWith("_ndwi.png")) band = "NDWI";
-
-    return [
-        layer.source,
-        band,
-        layer.period,
-        formatDate(layer.acquired_at),
-    ].filter(Boolean).join(" — ");
 }
 function EventMap({ aoi, roadsLayer, emsLayers, imageLayers = [], properties = [] }){
     const [roads,setRoads] = useState(null);
@@ -221,7 +205,7 @@ function EventMap({ aoi, roadsLayer, emsLayers, imageLayers = [], properties = [
                         return(
                             <LayersControl.Overlay
                                 key={layer.id}
-                                name={getImageLabel(layer)}
+                                name={imageLabel(layer, formatDate)}
                             >
                                 <ImageOverlay
                                     url={data.publicUrl}
