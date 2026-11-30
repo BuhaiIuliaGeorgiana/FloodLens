@@ -31,7 +31,20 @@ def fetch_osm(event, output_dir):
     import geopandas as gpd
     demo = config.ROOT / "data" / "osm"
     stats = demo / "stats.json"
-    if (config.GEOFABRIK_DIR / "gis_osm_roads_free_1.shp").is_file():
+    offline = None
+    for manifest in sorted((demo / "extracts").glob("*/coverage.json")):
+        coverage = json.loads(manifest.read_text())
+        folder = manifest.parent
+        if (box(*coverage["bbox"]).covers(poly) and (folder / "roads.geojson").is_file()
+                and (folder / "buildings.geojson").is_file()):
+            offline = folder
+            break
+    if offline is not None:
+        roads = gpd.read_file(offline / "roads.geojson", bbox=bbox)
+        buildings = gpd.read_file(offline / "buildings.geojson", bbox=bbox)
+        source = "OpenStreetMap / Geofabrik"
+        print(f"[osm] Offline extract: {offline.name}", flush=True)
+    elif (config.GEOFABRIK_DIR / "gis_osm_roads_free_1.shp").is_file():
         roads = read_osm_roads(bbox)
         buildings = read_ms_buildings(bbox)
         source = "Geofabrik / Microsoft"
