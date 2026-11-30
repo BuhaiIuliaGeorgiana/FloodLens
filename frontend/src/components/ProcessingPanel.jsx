@@ -1,3 +1,4 @@
+import SentinelDetails from "./SentinelDetails";
 import { useState, useEffect, useRef } from "react";
 
 import { useAuth } from "../hooks/useAuth";
@@ -34,7 +35,7 @@ function formatDateTime(value){
 
 // "Proceseaza / Actualizeaza" button and the status of the latest run.
 // Calls onRunFinished when a run ends, so the page can reload the layers.
-function ProcessingPanel({ eventId, onRunFinished }){
+function ProcessingPanel({ eventId, canStart, onRunFinished }){
     const {user} = useAuth();
     const [run,setRun] = useState(null);
     const [loading,setLoading] = useState(true);
@@ -42,6 +43,8 @@ function ProcessingPanel({ eventId, onRunFinished }){
     const [error,setError] = useState("");
 
     const onRunFinishedRef = useRef(onRunFinished);
+    const submitLock = useRef(false);
+    const [revision, setRevision] = useState(0);
     const previousStatus = useRef(null);
 
     useEffect(() => {
@@ -98,9 +101,11 @@ function ProcessingPanel({ eventId, onRunFinished }){
         };
 
     // isActive restarts polling after a new run is started
-    }, [eventId, isActive]);
+    }, [eventId, isActive, revision]);
 
     async function handleProcess(){
+        if (submitLock.current || loading || isActive || !canStart) return;
+        submitLock.current = true;
         setError("");
         setStarting(true);
 
@@ -120,6 +125,8 @@ function ProcessingPanel({ eventId, onRunFinished }){
         }catch(err){
             setError(err.message);
         }finally{
+            submitLock.current = false;
+            setRevision(n => n + 1);
             setStarting(false);
         }
     }
@@ -130,10 +137,10 @@ function ProcessingPanel({ eventId, onRunFinished }){
         <section className="card grid gap-3">
             <h2>Procesarea evenimentului</h2>
 
-            {loading && <p>Loading status...</p>}
+            {loading && <p>Se verifică starea…</p>}
 
-            {!loading && !run && (
-                <p>This event has not been processed yet.</p>
+            {!loading && !run && !error && (
+                <p>Nicio rulare înregistrată.</p>
             )}
 
             {run && (
@@ -158,19 +165,23 @@ function ProcessingPanel({ eventId, onRunFinished }){
                 </div>
             )}
 
-            {user && (
+            <button type="button" className="btn btn-secondary justify-self-start" disabled={loading || starting}
+                onClick={() => {setLoading(true); setRevision(n => n + 1);}}>Verifică starea</button>
+            <SentinelDetails details={run?.source_details}/>
+            {run && !isActive && !Object.keys(run.source_details ?? {}).length && <p>Detaliile Sentinel nu au fost salvate pentru această rulare.</p>}
+            {user && canStart && (
                 <button
                     className="btn justify-self-start"
                     onClick={handleProcess}
-                    disabled={!isPipelineConfigured || starting || isActive}
+                    disabled={!isPipelineConfigured || starting || isActive || loading || Boolean(error)}
                 >
                     {starting
-                        ? "Starting..."
-                        : run ? "Actualizează datele" : "Procesează evenimentul"}
+                        ? "Se pornește…"
+                        : isActive ? "Procesare în curs" : run ? "Rulează din nou analiza" : "Procesează evenimentul"}
                 </button>
             )}
 
-            {user && !isPipelineConfigured && (
+            {user && canStart && !isPipelineConfigured && (
                 <p>Configurează VITE_PIPELINE_URL pentru a porni procesarea.</p>
             )}
 

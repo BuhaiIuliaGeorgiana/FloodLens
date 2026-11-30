@@ -5,6 +5,7 @@ from shapely.geometry import shape
 
 from .config import OUTPUT_DIR
 from .exporter import export_results
+from .source_details import save_sentinel_details
 from .supabase_client import get_event, update_pipeline_run
 
 from sentinel1.pipeline import process_sentinel1
@@ -177,6 +178,7 @@ def run_event_pipeline(event_id: str, run_id: str) -> None:
         
         if ee_error is None:
             s1_result = _run_safely("sentinel1", process_sentinel1, event, out_dir, source_status, run_id)
+            save_sentinel_details(run_id, s1_result)
             s2_result = _run_safely("sentinel2", process_sentinel2, s2_event, out_dir, source_status, run_id)
         else:
             source_status.update(sentinel1="failed", sentinel2="failed")
@@ -184,6 +186,7 @@ def run_event_pipeline(event_id: str, run_id: str) -> None:
                 {"source": source, "status": "failed", "reason": ee_error, "observations": []}
                 for source in ("sentinel1", "sentinel2")
             )
+        save_sentinel_details(run_id, s1_result, s2_result)
         osm_result = _run_safely("osm", fetch_osm, event, out_dir, source_status, run_id)
 
 

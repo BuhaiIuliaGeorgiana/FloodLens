@@ -17,9 +17,20 @@ function EventPage({ slug, processingError }){
     const [revision, setRevision] = useState(0);
     const [propertyMarkers, setPropertyMarkers] = useState(null);
     const [reportsVersion, setReportsVersion] = useState(0);
-    const [event,setEvent] = useState(null);
+    const [loadedEvent,setEvent] = useState(null);
     const [loading,setLoading] = useState(true);
     const [error,setError] = useState("");
+
+    const [selectedRun, setSelectedRun] = useState("");
+    const runs = useMemo(() => {
+        const ids = new Set((loadedEvent?.event_layers ?? []).map(layer => layer.run_id));
+        return (loadedEvent?.pipeline_runs ?? []).filter(run => ids.has(run.id))
+            .sort((a,b) => b.created_at.localeCompare(a.created_at));
+    }, [loadedEvent]);
+    const shown = runs.find(r => r.id === selectedRun) ?? runs[0];
+    const event = useMemo(() => !shown ? loadedEvent : {...loadedEvent,
+        event_layers: loadedEvent.event_layers.filter(l => !l.run_id || l.run_id === shown.id ||
+            (!l.acquired_at && !l.observation_id && l.status === "available"))}, [loadedEvent, shown]);
 
     useEffect(() => {
         let ignore = false;
@@ -102,7 +113,7 @@ function EventPage({ slug, processingError }){
         ? companyAccess && (ownEvent || membership.role === "admin")
         : ownEvent);
     const place = [event.locality, event.county].filter(Boolean).join(", ");
-    const companyMember = event.visibility === "private" && membership?.company_id === event.company_id && membership.profile_complete;
+    const companyMember = event.visibility === "private" && membership?.company_id === event.company_id && membership?.profile_complete;
 
     return(
         <>
@@ -123,15 +134,22 @@ function EventPage({ slug, processingError }){
             </div>
 
             <div className="grid gap-5">
-                {processingError && <p role="alert">
+                {processingError && !loadedEvent?.pipeline_runs?.length && <p role="alert">
                     Evenimentul a fost salvat. {processingError} Poți încerca din nou din panoul de procesare.
                 </p>}
-                {canProcess && <ProcessingPanel key={`processing-${event.id}`} eventId={event.id}
-                    onRunFinished={() => setRevision(value => value + 1)}/>}
+                <ProcessingPanel eventId={event.id} canStart={Boolean(canProcess)}
+                    onRunFinished={() => {setSelectedRun(""); setRevision(n => n + 1);}}/>
+                {runs.length > 0 && <label className="field">Straturi afișate pentru rularea din
+                    <select value={shown.id} onChange={e => setSelectedRun(e.target.value)}>
+                        {runs.map(run => <option key={run.id} value={run.id}>
+                            {new Date(run.created_at).toLocaleString("ro-RO")} · {run.id.slice(0,8)}
+                        </option>)}
+                    </select>
+                </label>}
                 {/* Display the event zone, real roads and EMS flood zones */}
                 {(event.aoi_geojson || roadsLayer || emsLayers.length > 0 || imageLayers.length > 0) && (
                     <EventMap
-                        properties={event.visibility === "private" && membership?.company_id === event.company_id && membership.profile_complete && propertyMarkers?.eventId === event.id ? propertyMarkers.rows : []}
+                        properties={event.visibility === "private" && membership?.company_id === event.company_id && membership?.profile_complete && propertyMarkers?.eventId === event.id ? propertyMarkers.rows : []}
                         aoi={event.aoi_geojson}
                         roadsLayer={roadsLayer}
                         emsLayers={emsLayers}
@@ -139,13 +157,14 @@ function EventPage({ slug, processingError }){
                     />
                 )}
 
-                <FloodEvolution key={`evolution-${event.id}`} event={event} canSaveReport={Boolean(companyMember && event.company_id)}
+                <FloodEvolution key={`evolution-${shown?.id ?? event.id}`} event={event}
+                    canSaveReport={Boolean(companyMember && event.company_id)}
                     onReportSaved={() => setReportsVersion(value => value + 1)}/>
 
                 {companyMember &&
-                    <EventPropertyAnalysis key={`properties-${event.id}`} event={event} onMarkers={setPropertyMarkers} reportsVersion={reportsVersion}/>}
+                    <EventPropertyAnalysis event={event} onMarkers={setPropertyMarkers} reportsVersion={reportsVersion}/>}
                 <section className="card">
-                    <div className="card-header"><h2 className="card-title">Surse de date disponibile</h2>
+                    <div className="card-header"><h2 className="card-title">Straturi de date</h2>
                         <span className="badge badge-muted">{layers.length}</span></div>
 
                     {layers.length === 0 && (
@@ -177,6 +196,8 @@ function EventPage({ slug, processingError }){
 
                                     <p>Perioadă: {layer.period ?? "Static"}</p>
                                     <p>Tip: {layer.layer_type}</p>
+                                    {layer.acquired_at && <p>Achiziție: {new Date(layer.acquired_at).toLocaleString("ro-RO", {timeZone:"UTC"})} UTC</p>}
+                                    {layer.observation_id && <p className="break-all">{layer.observation_id}</p>}
 
                                     {/* Explanation for unavailable layers */}
                                     {layer.status === "unavailable" && (
