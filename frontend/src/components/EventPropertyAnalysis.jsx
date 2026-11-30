@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../config/supabase";
 import { addressOf, listProperties } from "../services/propertyService";
-import { downloadReport, listReports, saveReport } from "../services/reportService";
+import { downloadReport, listReports, REPORT_LABELS, saveReport } from "../services/reportService";
 import { classifyProperty, observationPairs, polygonsOf } from "../utils/propertyExposure.mjs";
 
 async function loadLayer(layer, signal) {
@@ -14,7 +14,7 @@ async function loadLayer(layer, signal) {
 const categories = ["Potențial afectată", "Fără detecție", "Date insuficiente", "Localizare de verificat"];
 const formatDate = value => new Date(value).toLocaleString("ro-RO", { timeZone: "UTC" }) + " UTC";
 
-export default function EventPropertyAnalysis({ event, onMarkers }) {
+export default function EventPropertyAnalysis({ event, onMarkers, reportsVersion = 0 }) {
     const observations = useMemo(() => observationPairs(event.event_layers ?? []), [event.event_layers]);
     const [selection, setSelection] = useState("");
     const observation = observations.find(row => row.key === selection);
@@ -29,10 +29,16 @@ export default function EventPropertyAnalysis({ event, onMarkers }) {
         let ignore = false;
         listProperties(event.company_id).then(value => { if (!ignore) setProperties(value); })
             .catch(err => { if (!ignore) setError(err.message); });
+        return () => { ignore = true; };
+    }, [event]);
+
+    // Reîncărcăm fișierele și când alte analize ale evenimentului salvează un raport.
+    useEffect(() => {
+        let ignore = false;
         listReports(event).then(value => { if (!ignore) setFiles(value); })
             .catch(err => { if (!ignore) setError(err.message); });
         return () => { ignore = true; };
-    }, [event]);
+    }, [event, reportsVersion]);
 
     useEffect(() => {
         if (!observation) return;
@@ -103,7 +109,7 @@ export default function EventPropertyAnalysis({ event, onMarkers }) {
             {error && <p role="alert">{error}</p>}
             {files?.length === 0 && <p>Nu există rapoarte pentru acest eveniment.</p>}
             <ul className="grid gap-3">{files?.map(file => <li key={file.id}>
-                <strong>{file.name}</strong> · {file.report_type === "property_exposure" ? "Expunerea proprietăților" : file.report_type}
+                <strong>{file.name}</strong> · {REPORT_LABELS[file.report_type] ?? file.report_type}
                 <p>Generat {formatDate(file.created_at)}{file.acquired_at && ` · Observație ${file.source} ${formatDate(file.acquired_at)}`}</p>
                 <button className="btn btn-secondary btn-sm" onClick={() => downloadReport(file).catch(err => setError(err.message))}>Descarcă</button>
             </li>)}</ul>

@@ -105,6 +105,11 @@ def export_observation(folder, stack, mask, valid, grid, observation, options, r
         dst.write(mask, 1)
         dst.update_tags(classes="0=no_detection,1=potential_flood,255=unknown_or_excluded",
                         acquired_at=observation["acquired_at"])
+        # Geometria trecerii, ca evoluția să poată semnala observații din orbite diferite.
+        first = (observation.get("records") or [{}])[0]
+        dst.update_tags(**{key: str(first[field]) for key, field in (
+            ("relative_orbit", "relative_orbit"), ("orbit_direction", "direction"), ("platform", "platform"))
+            if first.get(field) is not None})
     layer("flood_mask", "geotiff", mask_path, grid["crs"])
     for kind, array, nodata in (("flood_mask_raw", raw, 255), ("quality_flags", quality_flags, None)):
         if array is None:
