@@ -260,3 +260,43 @@ def test_primary_vh_defaults_and_explicit_overrides(event):
     event['sentinel1'].update(water_db=-24,adaptive_min_db=-33)
     _,options=validate(event)
     assert options['water_db']==-24 and options['adaptive_min_db']==-33
+
+
+def test_downloader_assembles_tiles_fetched_in_parallel(monkeypatch):
+    import threading, time
+    from affine import Affine
+    from rasterio.io import MemoryFile
+    # 1100 x 600 pixeli = 3 x 2 dale de 512, cu margini partiale.
+    grid={'width':1100,'height':600,'crs':'EPSG:32635','transform':Affine(10,0,500000,0,-10,5000000)}
+    active, peak, lock = [0], [0], threading.Lock()
+    class Image:
+        def getDownloadURL(self,options):
+            return '|'.join(map(str,[*options['crs_transform'],*options['dimensions']]))
+    def get(session,url,**kwargs):
+        *affine,width,height=[float(v) for v in url.split('|')]
+        width,height=int(width),int(height)
+        with lock:
+            active[0]+=1; peak[0]=max(peak[0],active[0])
+        time.sleep(0.05)
+        with lock: active[0]-=1
+        col=round((affine[2]-500000)/10); row=round((5000000-affine[5])/10)
+        class Response:
+            def raise_for_status(self): pass
+            @property
+            def content(self):
+                with MemoryFile() as mem:
+                    with mem.open(driver='GTiff',width=width,height=height,count=1,dtype='float32',
+                                  crs=grid['crs'],transform=Affine(*affine)) as dst:
+                        # Valoarea codifica dala, ca sa verificam pozitia fiecarui pixel.
+                        dst.write(np.full((1,height,width),row*10+col//512,dtype='float32'))
+                    return mem.read()
+        return Response()
+    monkeypatch.setattr(backend.requests.Session,'get',get)
+    data=backend.download_stack(Image(),grid,band_count=1,workers=4)
+    assert data.shape==(1,600,1100) and np.isfinite(data).all()
+    expected=np.zeros((600,1100))
+    for row in (0,512):
+        for col in (0,512,1024):
+            expected[row:row+512,col:col+512]=row*10+col//512
+    assert np.array_equal(data[0],expected)
+    assert peak[0]>1

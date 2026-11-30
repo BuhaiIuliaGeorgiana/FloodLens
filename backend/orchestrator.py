@@ -1,5 +1,7 @@
 import importlib
 import os
+from concurrent.futures import ThreadPoolExecutor
+from threading import Lock
 from datetime import datetime, timedelta, timezone
 from shapely.geometry import shape
 
@@ -75,9 +77,19 @@ def _compute_overall_status(source_status: dict[str, str]) -> str:
     return "waiting_for_data"
 
 
+# Sursele rulează în paralel și împart același dicționar de stări.
+_status_lock = Lock()
+
+
+def _set_source_status(run_id: str, source_status: dict, name: str, value: str) -> None:
+    with _status_lock:
+        source_status[name] = value
+        update_pipeline_run(run_id, source_status=dict(source_status))
+
+
 def _run_safely(name: str, fn, event: dict, output_dir: str, source_status: dict, run_id: str) -> dict:
-    source_status[name] = "processing"
-    update_pipeline_run(run_id, source_status=source_status)
+    _set_source_status(run_id, source_status, name, "processing")
+    normalized = "failed"
     try:
         res = fn(event, output_dir)
         raw_status = res.get("status", "failed")
@@ -85,7 +97,6 @@ def _run_safely(name: str, fn, event: dict, output_dir: str, source_status: dict
         normalized = status_map.get(raw_status, raw_status)
         res["status"] = normalized
         res.setdefault("source", name)
-        source_status[name] = normalized
         if normalized != "ready":
             reason = res.get("reason") or res.get("message")
             print(f"[{name} {normalized}] run={run_id}: {reason or 'No source details returned'}", flush=True)
@@ -99,7 +110,6 @@ def _run_safely(name: str, fn, event: dict, output_dir: str, source_status: dict
         return res
     except Exception as error:
         print(f"[{name} FAILED] {error}")
-        source_status[name] = "failed"
         return {
             "event_id": event["event_id"],
             "source": name,
@@ -108,7 +118,7 @@ def _run_safely(name: str, fn, event: dict, output_dir: str, source_status: dict
             "observations": [],
         }
     finally:
-        update_pipeline_run(run_id, source_status=source_status)
+        _set_source_status(run_id, source_status, name, normalized)
 
 
 def _run_exposure(event: dict, observations: list[dict], osm_result: dict, out_dir: str, source_status: dict, run_id: str) -> list[dict]:
@@ -177,18 +187,23 @@ def run_event_pipeline(event_id: str, run_id: str) -> None:
             "earth_engine_initialized": ee_error is None,
         }
         
+        # Sursele sunt independente; așteptăm doar cea mai lentă, nu suma lor.
+        jobs = {"osm": (fetch_osm, event)}
         if ee_error is None:
-            s1_result = _run_safely("sentinel1", process_sentinel1, event, out_dir, source_status, run_id)
-            save_sentinel_details(run_id, s1_result)
-            s2_result = _run_safely("sentinel2", process_sentinel2, s2_event, out_dir, source_status, run_id)
+            jobs.update(sentinel1=(process_sentinel1, event), sentinel2=(process_sentinel2, s2_event))
         else:
             source_status.update(sentinel1="failed", sentinel2="failed")
-            s1_result, s2_result = (
-                {"source": source, "status": "failed", "reason": ee_error, "observations": []}
-                for source in ("sentinel1", "sentinel2")
-            )
+        with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
+            futures = {name: pool.submit(_run_safely, name, fn, job_event, out_dir, source_status, run_id)
+                       for name, (fn, job_event) in jobs.items()}
+        results = {name: future.result() for name, future in futures.items()}
+        s1_result, s2_result = (
+            results.get(source) or {"source": source, "status": "failed", "reason": ee_error, "observations": []}
+            for source in ("sentinel1", "sentinel2")
+        )
+        # Ambele surse s-au încheiat aici; salvăm detaliile lor o singură dată.
         save_sentinel_details(run_id, s1_result, s2_result)
-        osm_result = _run_safely("osm", fetch_osm, event, out_dir, source_status, run_id)
+        osm_result = results["osm"]
 
 
 

@@ -1,4 +1,7 @@
 """Cautare si descarcare din Earth Engine. Autentificarea se face separat."""
+import threading
+from concurrent.futures import ThreadPoolExecutor
+
 import numpy as np
 import requests
 import ee
@@ -12,6 +15,8 @@ WATER_ASSET = "JRC/GSW1_4/YearlyHistory"
 MONTHLY_WATER_ASSET = "JRC/GSW1_4/MonthlyHistory"
 DEM_ASSET = "COPERNICUS/DEM/GLO30_2024_1"
 NODATA = -9999.0
+# Dale cerute simultan; Earth Engine limiteaza cererile concurente per proiect, iar 429 se reincearca.
+DOWNLOAD_WORKERS = 8
 
 
 def discover(event, dates):
@@ -103,33 +108,51 @@ def lee_filter(image, band, window, enl):
     return image.addBands(db, overwrite=True)
 
 
-def download_stack(image, grid, band_count=7):
-    """Descarcam dale mici pe exact aceeasi grila."""
+def download_stack(image, grid, band_count=7, workers=DOWNLOAD_WORKERS):
+    """Descarcam dale mici pe exact aceeasi grila, mai multe deodata."""
     array = np.full((band_count, grid["height"], grid["width"]), np.nan, dtype="float32")
     retries = Retry(total=3, backoff_factor=1, status_forcelist=[429, 500, 502, 503, 504])
-    with requests.Session() as session:
-        session.mount("https://", HTTPAdapter(max_retries=retries))
-        # 512 x 512 x 7 x 4 octeti este sub limita EE de 32 MB.
-        for row in range(0, grid["height"], 512):
-            for col in range(0, grid["width"], 512):
-                height = min(512, grid["height"] - row)
-                width = min(512, grid["width"] - col)
-                affine = Affine(10, 0, grid["transform"].c + col * 10,
-                                0, -10, grid["transform"].f - row * 10)
-                url = image.getDownloadURL({
-                    "crs": grid["crs"], "crs_transform": list(affine)[:6],
-                    "dimensions": [width, height], "format": "GEO_TIFF",
-                })
-                response = session.get(url, timeout=(30, 180))
-                response.raise_for_status()
-                with MemoryFile(response.content) as memory, memory.open() as src:
-                    if (src.count != band_count or src.width != width or src.height != height
-                            or src.crs.to_string() != grid["crs"]
-                            or not src.transform.almost_equals(affine)):
-                        raise ValueError("Earth Engine returned an unexpected grid")
-                    tile = src.read(masked=True).astype("float32").filled(np.nan)
-                    tile[tile == NODATA] = np.nan
-                    array[:, row:row + height, col:col + width] = tile
+    local = threading.local()
+    sessions = []
+
+    def session():
+        # requests.Session nu este sigura intre fire; fiecare fir are sesiunea lui.
+        if not hasattr(local, "session"):
+            local.session = requests.Session()
+            local.session.mount("https://", HTTPAdapter(max_retries=retries))
+            sessions.append(local.session)
+        return local.session
+
+    def fetch(row, col):
+        height = min(512, grid["height"] - row)
+        width = min(512, grid["width"] - col)
+        affine = Affine(10, 0, grid["transform"].c + col * 10,
+                        0, -10, grid["transform"].f - row * 10)
+        url = image.getDownloadURL({
+            "crs": grid["crs"], "crs_transform": list(affine)[:6],
+            "dimensions": [width, height], "format": "GEO_TIFF",
+        })
+        response = session().get(url, timeout=(30, 180))
+        response.raise_for_status()
+        with MemoryFile(response.content) as memory, memory.open() as src:
+            if (src.count != band_count or src.width != width or src.height != height
+                    or src.crs.to_string() != grid["crs"]
+                    or not src.transform.almost_equals(affine)):
+                raise ValueError("Earth Engine returned an unexpected grid")
+            tile = src.read(masked=True).astype("float32").filled(np.nan)
+        tile[tile == NODATA] = np.nan
+        # Fiecare dala are fereastra ei, deci scrierile nu se suprapun.
+        array[:, row:row + height, col:col + width] = tile
+
+    # 512 x 512 x 7 x 4 octeti este sub limita EE de 32 MB.
+    tiles = [(row, col) for row in range(0, grid["height"], 512) for col in range(0, grid["width"], 512)]
+    try:
+        with ThreadPoolExecutor(max_workers=max(1, min(workers, len(tiles)))) as pool:
+            for future in [pool.submit(fetch, row, col) for row, col in tiles]:
+                future.result()
+    finally:
+        for item in sessions:
+            item.close()
     return array
 
 
