@@ -290,7 +290,8 @@ def test_downloader_tile_alignment(monkeypatch):
                     dst.write(np.full((7, height, width), len(calls), dtype="float32"))
                 return memory.read()
     monkeypatch.setattr(backend.requests.Session, "get", lambda *args, **kwargs: Response())
-    stack = backend.download_stack(FakeImage(), grid)
+    # Raspunsul fals citeste ultima cerere, deci aici dalele trebuie cerute pe rand.
+    stack = backend.download_stack(FakeImage(), grid, workers=1)
     assert len(calls) == 2
     assert calls[1]["crs_transform"][2] == 505120
     assert np.all(stack[:, :, :512] == 1)

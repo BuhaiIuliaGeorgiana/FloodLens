@@ -36,13 +36,15 @@ export async function downloadReport(report) {
     download(report.name, await readResult(bucket().download(filePath(report.id))));
 }
 
-export async function saveReport(event, observation, headers, rows) {
+export const REPORT_LABELS = { property_exposure: "Expunerea proprietăților", flood_evolution: "Evoluția inundației" };
+
+export async function saveReport(event, observation, headers, rows, { reportType = "property_exposure", prefix = "proprietati" } = {}) {
     const file = await workbook(headers, rows);
     const id = crypto.randomUUID();
-    const name = `proprietati-${new Date().toISOString().replace(/[:.]/g, "-")}.xlsx`;
+    const name = `${prefix}-${new Date().toISOString().replace(/[:.]/g, "-")}.xlsx`;
     await readResult(supabase.from("event_reports").insert({
         id, name, event_id: event.id, company_id: event.company_id,
-        report_type: "property_exposure", observation_id: observation.observation_id,
+        report_type: reportType, observation_id: observation.observation_id,
         source: observation.source, acquired_at: observation.acquired_at,
     }));
     try {

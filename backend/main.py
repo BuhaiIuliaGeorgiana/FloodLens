@@ -1,10 +1,17 @@
+import json
+import tempfile
+from pathlib import Path
 from threading import Lock
 from uuid import UUID
 
 from fastapi import BackgroundTasks, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
 
+from . import evolution
 from .config import FRONTEND_ORIGIN
+from .sentinel_products import BUCKET, store
+from .exporter import _safe_segment
 from .orchestrator import run_event_pipeline
 from .supabase_client import create_pipeline_run, get_event, supabase
 
@@ -75,3 +82,84 @@ def trigger_event_processing(event_id: UUID, background_tasks: BackgroundTasks,
         run_id = create_pipeline_run(event_id)
         background_tasks.add_task(run_event_pipeline, event_id, run_id)
         return {"run_id": run_id, "status": "queued"}
+
+
+def can_read(event: dict, authorization: str | None) -> bool:
+    # Aceeași regulă ca fl_can_read_event din baza de date.
+    if not event.get("company_id") and event["visibility"] == "public":
+        return True
+    if not authorization:
+        return False
+    user_id = authenticated_user(authorization)
+    if not event.get("company_id"):
+        return event.get("created_by") == user_id
+    member = (supabase.table("company_members").select("user_id")
+              .eq("company_id", event["company_id"]).eq("user_id", user_id).limit(1).execute().data)
+    return bool(member and supabase.table("company_member_profiles").select("user_id")
+                .eq("company_id", event["company_id"]).eq("user_id", user_id).limit(1).execute().data)
+
+
+class EvolutionRequest(BaseModel):
+    first_layer_id: UUID
+    second_layer_id: UUID
+
+
+@app.post("/events/{event_id}/evolution")
+def compare_observations(event_id: UUID, request: EvolutionRequest,
+                         authorization: str | None = Header(default=None)):
+    event_id = str(event_id)
+    event = get_event(event_id)
+    if not event or not can_read(event, authorization):
+        raise HTTPException(404, "Eveniment indisponibil sau acces refuzat.")
+    ids = [str(request.first_layer_id), str(request.second_layer_id)]
+    layers = (supabase.table("event_layers")
+              .select("id,source,layer_type,status,storage_path,observation_id,acquired_at,run_id")
+              .eq("event_id", event_id).in_("id", ids).execute().data or [])
+    if len(layers) != 2 or any(l["layer_type"] != "flood_mask" or l["status"] != "available"
+                               or not l["storage_path"] or not l["observation_id"] or not l["acquired_at"]
+                               for l in layers):
+        raise HTTPException(422, "Alege două observații ale evenimentului care au mască de inundație.")
+    if any(layer["source"] != "sentinel1" for layer in layers):
+        raise HTTPException(422, "Prima versiune compară doar observații din aceeași sursă.")
+    if layers[0]["observation_id"] == layers[1]["observation_id"]:
+        raise HTTPException(422, "Alege două observații diferite.")
+    first, second = sorted(layers, key=lambda l: l["acquired_at"])
+
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp)
+        paths = []
+        for index, layer in enumerate((first, second)):
+            path = folder / f"mask_{index}.tif"
+            if not layer["storage_path"].startswith(f"{event_id}/{layer['run_id']}/evolution-inputs/"):
+                raise HTTPException(422, "Calea măștii nu aparține rulării.")
+            path.write_bytes(supabase.storage.from_(BUCKET).download(layer["storage_path"]))
+            paths.append(path)
+        tags = {"event_id": event_id,
+                "first_observation_id": first["observation_id"], "first_acquired_at": first["acquired_at"],
+                "second_observation_id": second["observation_id"], "second_acquired_at": second["acquired_at"]}
+        try:
+            result = evolution.run_comparison(*paths, aoi=event.get("aoi_geojson"), folder=folder / "out", tags=tags)
+        except ValueError as exc:
+            raise HTTPException(422, f"Măștile nu pot fi comparate: {exc}") from exc
+        summary = {
+            **tags,
+            "source": first["source"],
+            "first_layer_id": first["id"], "second_layer_id": second["id"],
+            "areas_ha": result["areas_ha"],
+            "categories": {key: label for key, label in evolution.CATEGORIES.values()},
+            "grid": result["grid"],
+            "acquisition": result["acquisition"],
+            "bounds": result["bounds"],
+            "rule": "Comparație pixel cu pixel doar unde ambele observații au date valide, în zona evenimentului.",
+        }
+        prefix = (f"{event_id}/{second['run_id']}/evolution/"
+                  f"{_safe_segment(first['observation_id'])}__{_safe_segment(second['observation_id'])}/"
+                  f"{first['id']}_{second['id']}")
+        summary_path = folder / "out" / "summary.json"
+        summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
+        for key, local, content_type in (("tif_path", result["tif"], "image/tiff"),
+                                         ("png_path", result["png"], "image/png"),
+                                         ("summary_path", summary_path, "application/json")):
+            summary[key] = f"{prefix}/{local.name}"
+            store(local, summary[key], content_type)
+    return summary
