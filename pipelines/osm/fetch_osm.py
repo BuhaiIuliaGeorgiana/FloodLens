@@ -42,7 +42,7 @@ def fetch_osm(event, output_dir):
     if offline is not None:
         roads = gpd.read_file(offline / "roads.geojson", bbox=bbox)
         buildings = gpd.read_file(offline / "buildings.geojson", bbox=bbox)
-        source = "OpenStreetMap / Geofabrik"
+        source = coverage.get("attribution", "OpenStreetMap / Geofabrik")
         print(f"[osm] Offline extract: {offline.name}", flush=True)
     elif (config.GEOFABRIK_DIR / "gis_osm_roads_free_1.shp").is_file():
         roads = read_osm_roads(bbox)

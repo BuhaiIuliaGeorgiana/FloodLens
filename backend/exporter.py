@@ -1,3 +1,4 @@
+from .sentinel_products import store
 import mimetypes
 import re
 from datetime import datetime, timezone
@@ -58,7 +59,11 @@ OBSERVATION_LAYER_FORMATS = {
     "flood_extent": ("geojson",),
     "valid_coverage": ("geojson",),
     "satellite_image": ("png",),
+    # Masca brută 0/1/255 a observației, folosită la evoluția inundației; nu se afișează direct.
+    "flood_mask": ("geotiff", "tif"),
 }
+OBSERVATION_LAYER_KINDS = {"flood_extent": "geojson", "valid_coverage": "geojson",
+                           "satellite_image": "image", "flood_mask": "raster"}
 
 
 def _observation_layer_type(item: dict) -> str | None:
@@ -249,7 +254,7 @@ def export_results(
                 layer_type = _observation_layer_type(item)
                 if layer_type is None or local_path.suffix.lower().lstrip(".") not in OBSERVATION_LAYER_FORMATS[layer_type]:
                     continue
-                kind = "geojson" if OBSERVATION_LAYER_FORMATS[layer_type] == ("geojson",) else "image"
+                kind = OBSERVATION_LAYER_KINDS[layer_type]
                 storage_folder = f"{slug}/{source}/{date_folder}/{_safe_segment(observation_id)}/{run_id}"
             else:
                 kind = (
@@ -275,7 +280,11 @@ def export_results(
                 bounds = default_bounds
 
             storage_path = f"{storage_folder}/{upload_path.name}"
-            upload_file(upload_path, storage_path, _content_type(upload_path))
+            if kind == "raster":
+                storage_path = f"{event_id}/{run_id}/evolution-inputs/{_safe_segment(observation_id)}/{upload_path.name}"
+                store(upload_path, storage_path, "image/tiff")
+            else:
+                upload_file(upload_path, storage_path, _content_type(upload_path))
 
             insert_event_layer({
                 "event_id": event_id,

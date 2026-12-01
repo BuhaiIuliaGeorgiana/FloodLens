@@ -1,5 +1,7 @@
 import { layerLabel, periodLabel } from "../utils/sentinelLabels";
 import { ProductFile } from "../components/SentinelMapLayer";
+import FloodEvolution from "../components/FloodEvolution";
+import { latestImageLayers } from "../utils/mapLayers.mjs";
 import ProcessingPanel from "../components/ProcessingPanel";
 import { useAuth } from "../hooks/useAuth";
 import EventPropertyAnalysis from "../components/EventPropertyAnalysis";
@@ -15,6 +17,7 @@ import Icon from "../components/Icon";
 function EventPage({ slug, processingError }){
     const { membership } = useCompany();
     const { user } = useAuth();
+    const [reportsVersion, setReportsVersion] = useState(0);
     const [revision, setRevision] = useState(0);
     const [propertyMarkers, setPropertyMarkers] = useState(null);
     const [loadedEvent,setEvent] = useState(null);
@@ -83,9 +86,9 @@ function EventPage({ slug, processingError }){
             .filter((layer) => layer.layer_type === "ems_reference")
             .sort((a, b) => new Date(a.acquired_at) - new Date(b.acquired_at)),
 
-        imageLayers: available.filter(
+        imageLayers: latestImageLayers(available.filter(
             (layer) => layer.kind === "image" && layer.bounds
-        ),
+        )),
     };
 }, [event, products]);
 
@@ -114,7 +117,7 @@ function EventPage({ slug, processingError }){
     }
 
     // Get all layers belonging to the event
-    const layers = event.event_layers ?? [];
+    const layers = (event.event_layers ?? []).filter(layer => layer.layer_type !== "flood_mask" || layer.kind !== "raster");
     const ownEvent = user && event.created_by === user.id;
     const companyAccess = membership?.company_id === event.company_id && membership?.profile_complete;
     const canProcess = event.visibility === "private" && (event.company_id
@@ -165,8 +168,11 @@ function EventPage({ slug, processingError }){
                     />
                 )}
 
+                <FloodEvolution key={shown?.id ?? event.id} event={event}
+                    canSaveReport={Boolean(event.visibility === "private" && event.company_id && companyAccess)}
+                    onReportSaved={() => setReportsVersion(n => n + 1)}/>
                 {event.visibility === "private" && membership?.company_id === event.company_id && membership?.profile_complete &&
-                    <EventPropertyAnalysis event={event} onMarkers={setPropertyMarkers}/>}
+                    <EventPropertyAnalysis event={event} onMarkers={setPropertyMarkers} reportsVersion={reportsVersion}/>}
                 {products.length > 0 && <details className="card">
                     <summary>Produse satelitare și cartografice ({products.length})</summary>
                     <ul className="grid gap-3 mt-3">{products.map((p,i) => <ProductFile key={p.storage_path ?? i} product={p}/>)}</ul>
