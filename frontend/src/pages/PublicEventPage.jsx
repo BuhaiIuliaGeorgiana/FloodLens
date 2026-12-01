@@ -24,6 +24,7 @@ function EventPage({ slug, processingError }){
     const [loading,setLoading] = useState(true);
     const [error,setError] = useState("");
 
+    const [mapView, setMapView] = useState("layers");
     const [selectedRun, setSelectedRun] = useState("");
     const runs = useMemo(() => {
         const ids = new Set((loadedEvent?.event_layers ?? []).map(layer => layer.run_id));
@@ -157,9 +158,15 @@ function EventPage({ slug, processingError }){
                         </option>)}
                     </select>
                 </label>}
-                {/* Display the event zone, real roads and EMS flood zones */}
-                {(event.aoi_geojson || roadsLayer || emsLayers.length > 0 || imageLayers.length > 0 || mapProducts.length > 0) && (
-                    <EventMap key={shown?.id ?? event.id}
+                <div role="group" aria-label="Vizualizarea hărții" className="flex flex-wrap gap-2">
+                    {[["layers", "Straturile evenimentului"], ["evolution", "Evoluția inundației"]].map(([value, label]) => (
+                        <button key={value} type="button" aria-pressed={mapView === value}
+                            className={mapView === value ? "btn" : "btn btn-secondary"}
+                            onClick={() => setMapView(value)}>{label}</button>
+                    ))}
+                </div>
+                {mapView === "layers" ? (
+                    <EventMap key={`layers-${shown?.id ?? event.id}`}
                         properties={event.visibility === "private" && membership?.company_id === event.company_id && membership?.profile_complete && propertyMarkers?.eventId === event.id ? propertyMarkers.rows : []}
                         aoi={event.aoi_geojson}
                         roadsLayer={roadsLayer}
@@ -167,11 +174,11 @@ function EventPage({ slug, processingError }){
                         mapProducts={mapProducts}
                         imageLayers={imageLayers}
                     />
-                )}
-
-                <FloodEvolution key={shown?.id ?? event.id} event={event}
+                ) : (
+                    <FloodEvolution key={`evolution-${shown?.id ?? event.id}`} event={event}
                     canSaveReport={Boolean(event.visibility === "private" && event.company_id && companyAccess)}
                     onReportSaved={() => setReportsVersion(n => n + 1)}/>
+                )}
                 {event.visibility === "private" && membership?.company_id === event.company_id && membership?.profile_complete &&
                     <EventPropertyAnalysis event={event} onMarkers={setPropertyMarkers} reportsVersion={reportsVersion}/>}
                 {products.length > 0 && <details className="card">
