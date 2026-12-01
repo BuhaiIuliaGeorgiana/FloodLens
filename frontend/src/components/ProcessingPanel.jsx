@@ -103,14 +103,14 @@ function ProcessingPanel({ eventId, canStart, onRunFinished }){
     // isActive restarts polling after a new run is started
     }, [eventId, isActive, revision]);
 
-    async function handleProcess(){
+    async function handleProcess(osmRunId = null){
         if (submitLock.current || loading || isActive || !canStart) return;
         submitLock.current = true;
         setError("");
         setStarting(true);
 
         try{
-            const runId = await startProcessing(eventId);
+            const runId = await startProcessing(eventId, osmRunId);
 
             // Show the new run as queued until the first status check.
             // The service creates the pipeline_runs row before replying.
@@ -169,10 +169,14 @@ function ProcessingPanel({ eventId, canStart, onRunFinished }){
                 onClick={() => {setLoading(true); setRevision(n => n + 1);}}>Verifică starea</button>
             <SentinelDetails details={run?.source_details}/>
             {run && !isActive && !Object.keys(run.source_details ?? {}).length && <p>Detaliile Sentinel nu au fost salvate pentru această rulare.</p>}
+            {user && canStart && !isActive && (run?.source_status?.osm === "failed" || run?.source_status?.exposure === "failed") && (
+                <button className="btn btn-secondary justify-self-start" disabled={starting || loading || !isPipelineConfigured}
+                    onClick={() => handleProcess(run.id)}>Reîncearcă OSM și expunerea</button>
+            )}
             {user && canStart && (
                 <button
                     className="btn justify-self-start"
-                    onClick={handleProcess}
+                    onClick={() => handleProcess()}
                     disabled={!isPipelineConfigured || starting || isActive || loading || Boolean(error)}
                 >
                     {starting

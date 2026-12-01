@@ -163,3 +163,31 @@ def compare_observations(event_id: UUID, request: EvolutionRequest,
             summary[key] = f"{prefix}/{local.name}"
             store(local, summary[key], content_type)
     return summary
+
+
+@app.post("/events/{event_id}/runs/{run_id}/retry-osm")
+def retry_event_osm(event_id: UUID, run_id: UUID, background_tasks: BackgroundTasks,
+                    authorization: str | None = Header(default=None)):
+    from .osm_retry import retry_osm
+
+    user_id = authenticated_user(authorization)
+    event = get_event(str(event_id))
+    if not event or not can_process(event, user_id):
+        raise HTTPException(404, "Eveniment indisponibil sau acces refuzat.")
+    with _submission_lock:
+        rows = (supabase.table("pipeline_runs").select("id,status,source_status,sentinel_products")
+                .eq("event_id", str(event_id)).order("created_at", desc=True).limit(1).execute().data)
+        if not rows or rows[0]["id"] != str(run_id):
+            raise HTTPException(409, "Actualizează starea și folosește ultima rulare.")
+        run = rows[0]
+        if run["status"] in ("queued", "processing"):
+            return {"run_id": run["id"], "status": run["status"]}
+        states = run.get("source_status") or {}
+        if states.get("osm") != "failed" and states.get("exposure") != "failed":
+            raise HTTPException(409, "Această rulare nu are o eroare OSM sau de expunere.")
+        changed = (supabase.table("pipeline_runs").update({
+            "status": "processing", "source_status": {**states, "osm": "processing"}, "message": None,
+        }).eq("id", str(run_id)).eq("status", run["status"]).execute().data)
+        if changed:
+            background_tasks.add_task(retry_osm, event, run)
+        return {"run_id": str(run_id), "status": "processing"}

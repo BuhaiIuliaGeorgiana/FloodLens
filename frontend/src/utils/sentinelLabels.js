@@ -7,12 +7,13 @@ const types = {
     comparison_valid_coverage: "Acoperire comună VV/VH", flood_extent_agreement: "Inundație detectată în VV și VH",
     flood_mask_agreement: "Masca de acord VV și VH", landcover_limitations: "Limitări în zone urbane și vegetație",
     true_colour: "Imagine în culori naturale", ndwi: "Indice de apă NDWI", mndwi: "Indice de apă MNDWI",
+    exposed_buildings: "Clădiri potențial expuse", exposed_roads: "Drumuri potențial expuse", exposure_summary: "Rezumatul expunerii",
     roads: "Drumuri", buildings: "Clădiri", ems_reference: "Referință Copernicus EMS",
 };
 export const periodLabel = value => ({before:"Înainte de eveniment",during:"În timpul evenimentului",after:"După eveniment"})[value] ?? value;
 export function layerLabel(layer) {
     const source = String(layer.source ?? "").toLowerCase().replace(/[-_ ]/g, "");
-    const sensor = ({sentinel1:"S1",sentinel2:"S2",osm:"OSM"})[source] ?? layer.source;
+    const sensor = ({sentinel1:"S1",sentinel2:"S2",osm:"OSM",osmexposure:"Expunere OSM"})[source] ?? layer.source;
     const file = (layer.storage_path ?? "").split("/").pop().toLowerCase().replace(/\.[^.]+$/, "");
     const kind = layer.layer_type;
     const band = layer.band ?? file.match(/(?:^|_)(vv|vh)$/)?.[1]?.toUpperCase();

@@ -27,7 +27,10 @@ function optionLabel(row) {
 
 export default function FloodEvolution({ event, canSaveReport, onReportSaved }) {
     const observations = useMemo(() => evolutionObservations(event.event_layers ?? []), [event.event_layers]);
-    const [selection, setSelection] = useState(() => observations.at(-1)?.key ?? "");
+    const comparable = observations.filter(row => row.source === "sentinel1" && row.comparable);
+    const first = comparable[0];
+    const last = comparable.findLast(row => canCompare(first, row));
+    const [selection, setSelection] = useState(() => first?.key ?? observations.at(-1)?.key ?? "");
     const [compareKey, setCompareKey] = useState("");
     const [shown, setShown] = useState(null);
     const [comparison, setComparison] = useState(null);
@@ -97,6 +100,11 @@ export default function FloodEvolution({ event, canSaveReport, onReportSaved }) 
             <span className="badge badge-muted">{observations.length} observații</span></div>
 
         {!observations.length ? <p>Nu există încă observații cu zona posibil inundată și acoperirea validă pentru acest eveniment.</p> : <>
+            {last && isPipelineConfigured && <button type="button" className="btn justify-self-start"
+                disabled={selection === first.key && compareKey === last.key}
+                onClick={() => {setSelection(first.key); setCompareKey(last.key); setMessage("");}}>
+                Compară {formatDate(first.acquired_at)} → {formatDate(last.acquired_at)} · Sentinel-1
+            </button>}
             <div className="grid gap-3 sm:grid-cols-2">
                 <label className="field">Data observației<select value={selection} onChange={e => {
                     setSelection(e.target.value);
@@ -111,8 +119,9 @@ export default function FloodEvolution({ event, canSaveReport, onReportSaved }) 
                 </select></label>
             </div>
             {observation && <p className="text-sm text-muted">Observație {observation.observation_id}</p>}
-            {!partners.length && <p className="text-sm text-muted">
-                {observations.length === 1 ? "Există o singură observație, deci nu putem face încă o comparație."
+            {!partners.length && !last && <p className="text-sm text-muted">
+                {!observation?.parts.flood_mask ? "Observația selectată nu are o mască Sentinel-1 pentru comparație."
+                    : comparable.length === 1 ? "Această rulare conține o singură observație Sentinel-1 cu mască disponibilă."
                     : "Nu există o a doua observație comparabilă (aceeași sursă și mască de inundație disponibilă), deci nu putem face încă o comparație."}
             </p>}
             {partners.length > 0 && !isPipelineConfigured && <p className="text-sm text-muted">Comparația necesită serviciul de procesare, care nu este configurat.</p>}

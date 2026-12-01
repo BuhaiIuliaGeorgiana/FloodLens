@@ -1,4 +1,6 @@
-import ProductOverlay from "./ProductOverlay";
+import SentinelMapLayer from "./SentinelMapLayer";
+import { layerGroups, mapLayerGroup } from "../utils/mapLayers.mjs";
+import { Fragment } from "react";
 import { layerLabel } from "../utils/sentinelLabels";
 import { CircleMarker, Popup } from "react-leaflet";
 import { addressOf } from "../services/propertyService";
@@ -7,7 +9,6 @@ import {
     MapContainer,
     TileLayer,
     GeoJSON,
-    LayersControl,
     ImageOverlay,
 } from "react-leaflet";
 
@@ -142,6 +143,28 @@ function EventMap({ aoi, roadsLayer, emsLayers, imageLayers = [], mapProducts = 
 
 
 
+    const [choices, setChoices] = useState({});
+    const items = [];
+    if (aoi) items.push({id:"aoi", group:"reference", name:"Zona evenimentului", initial:true,
+        view:<GeoJSON data={aoi} style={{color:"#243F43",weight:2,dashArray:"6 4",fill:false}}/>});
+    for (const layer of imageLayers) {
+        const [w,s,e,n] = layer.bounds;
+        const { data } = supabase.storage.from("public-demo-layers").getPublicUrl(layer.storage_path);
+        items.push({id:"image:"+layer.id, group:mapLayerGroup(layer), name:layerLabel(layer),
+            view:<ImageOverlay url={data.publicUrl} bounds={[[s,w],[n,e]]} opacity={0.8} zIndex={1} attribution="Copernicus Sentinel data"/>});
+    }
+    for (const product of mapProducts) {
+        items.push({id:"product:"+product.storage_path, group:mapLayerGroup(product), name:layerLabel(product),
+            view:<SentinelMapLayer layer={product} onError={setProductError}/>});
+    }
+    if (roads) items.push({id:"roads", group:"infrastructure", name:"Drumuri (OpenStreetMap)", initial:true,
+        view:<GeoJSON data={roads} style={{color:"#0077cc",weight:2}}/>});
+    floods.forEach(({layer,data},i) => items.push({id:"ems:"+layer.id, group:"reference",
+        name:`Referință EMS · ${formatDate(layer.acquired_at)}`, initial:i === floods.length-1,
+        view:<GeoJSON data={data} style={{color:EMS_COLORS[i % EMS_COLORS.length],weight:1,fillOpacity:0.4}}
+            onEachFeature={bindFloodPopup}/>}));
+    const visible = item => choices[item.id] ?? item.initial ?? false;
+
     return(
         <section className="card">
             <div className="card-header"><h2 className="card-title">Harta evenimentului</h2>
@@ -154,6 +177,22 @@ function EventMap({ aoi, roadsLayer, emsLayers, imageLayers = [], mapProducts = 
             {loading && <p role="status">Se încarcă straturile de referință…</p>}
             {error && <p role="alert">{error}</p>}
             {productError && <p role="alert">{productError}</p>}
+            <div className="mb-3 grid gap-2 sm:grid-cols-2" aria-label="Straturile hărții">
+                {Object.entries(layerGroups).map(([group,[title,legend]]) => {
+                    const rows = items.filter(item => item.group === group);
+                    if (!rows.length) return null;
+                    return <details key={group} className="rounded-lg border border-line p-2">
+                        <summary className="cursor-pointer font-semibold">{title} ({rows.filter(visible).length}/{rows.length})</summary>
+                        <p className="my-2 text-sm text-muted">{legend}</p>
+                        {rows.map(item => <label key={item.id} className="flex items-start gap-2 py-1 text-sm">
+                            <input type="checkbox" checked={visible(item)} onChange={e => {
+                                const checked = e.target.checked;
+                                setChoices(old => ({...old, [item.id]:checked}));
+                            }}/>{item.name}
+                        </label>)}
+                    </details>;
+                })}
+            </div>
             <div className="overflow-hidden rounded-xl border border-line">
 
             <MapContainer
@@ -170,95 +209,7 @@ function EventMap({ aoi, roadsLayer, emsLayers, imageLayers = [], mapProducts = 
                     url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                 />
 
-                {/* Checkboxes to show or hide each layer */}
-                <LayersControl position="topright" collapsed={false}>
-
-                    {/* Zone selected when the event was created */}
-                    {aoi && (
-                        <LayersControl.Overlay name="Zona evenimentului" checked>
-                            <GeoJSON
-                                data={aoi}
-                                style={{
-                                    color: "#243F43",
-                                    weight: 2,
-                                    dashArray: "6 4",
-                                    fill: false
-                                }}
-                            />
-                        </LayersControl.Overlay>
-                    )}
-
-                    {/* Satellite image previews: Sentinel-1 and Sentinel-2 */}
-                    {imageLayers.map((layer) => {
-                        const { data } = supabase.storage
-                            .from("public-demo-layers")
-                            .getPublicUrl(layer.storage_path);
-
-                        // Database order: longitude, latitude.
-                        const [west, south, east, north] = layer.bounds;
-
-                        // Leaflet order: latitude, longitude.
-                        const imageBounds = [
-                            [south, west],
-                            [north, east]
-                        ];
-
-                        return(
-                            <LayersControl.Overlay
-                                key={layer.id}
-                                name={layerLabel(layer).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")}
-                            >
-                                <ImageOverlay
-                                    url={data.publicUrl}
-                                    bounds={imageBounds}
-                                    opacity={0.8}
-                                    zIndex={1}
-                                    attribution="Copernicus Sentinel data"
-                                />
-                            </LayersControl.Overlay>
-                        );
-                    })}
-
-                    {mapProducts.map(product =>
-                        <ProductOverlay key={product.storage_path} product={product} reportError={setProductError}/>
-                    )}
-
-                    {/* OpenStreetMap roads */}
-                    {roads && (
-                        <LayersControl.Overlay
-                            name="Drumuri (OpenStreetMap)"
-                            checked
-                        >
-                            <GeoJSON
-                                data={roads}
-                                style={{
-                                    color: "#0077cc",
-                                    weight: 2
-                                }}
-                            />
-                        </LayersControl.Overlay>
-                    )}
-
-                    {/* One EMS overlay per date; latest shown initially */}
-                    {floods.map(({layer, data}, index) => (
-                        <LayersControl.Overlay
-                            key={layer.id}
-                            name={`Zonă inundată – ${formatDate(layer.acquired_at)}`}
-                            checked={index === floods.length - 1}
-                        >
-                            <GeoJSON
-                                data={data}
-                                style={{
-                                    color: EMS_COLORS[index % EMS_COLORS.length],
-                                    weight: 1,
-                                    fillOpacity: 0.4
-                                }}
-                                onEachFeature={bindFloodPopup}
-                            />
-                        </LayersControl.Overlay>
-                    ))}
-
-                </LayersControl>
+                {items.filter(visible).map(item => <Fragment key={item.id}>{item.view}</Fragment>)}
 
                 {properties.filter(property => property.latitude != null && property.longitude != null).map(property => (
                     <CircleMarker key={property.id} center={[property.latitude, property.longitude]} radius={7}

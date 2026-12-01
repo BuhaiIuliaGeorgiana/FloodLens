@@ -10,7 +10,7 @@ export const ACTIVE_STATUSES = ["queued", "processing"];
 
 // Ask the service to process (or update) an event. Returns the run_id.
 // The user's access token is sent so the service can check who asked.
-export async function startProcessing(eventId){
+export async function startProcessing(eventId, osmRunId = null){
     if(!isPipelineConfigured){
         throw new Error("Serviciul de procesare nu este configurat.");
     }
@@ -21,10 +21,11 @@ export async function startProcessing(eventId){
         throw new Error("Autentifică-te din nou pentru a porni procesarea.");
     }
 
+    const action = osmRunId ? `runs/${osmRunId}/retry-osm` : "process";
     let response;
     try {
         response = await fetch(
-            `${PIPELINE_URL.replace(/\/+$/, "")}/events/${eventId}/process`,
+            `${PIPELINE_URL.replace(/\/+$/, "")}/events/${eventId}/${action}`,
             {
                 method: "POST",
                 headers: { Authorization: `Bearer ${session.access_token}` },

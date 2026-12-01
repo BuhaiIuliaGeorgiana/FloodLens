@@ -16,3 +16,13 @@ test('different images of the same source and date stay separate', () => {
  const s2 = file => ({id: file, source: 'sentinel2', layer_type: 'satellite_image', period: 'during', storage_path: `e/sentinel2/unknown/${file}`});
  assert.equal(latestImageLayers([s2('true_colour.png'), s2('flood_mask.png')]).length, 2);
 });
+
+test('indices, ESA reference and OSM exposure are grouped by their data', async () => {
+    const { mapLayerGroup } = await import('../src/utils/mapLayers.mjs');
+    assert.equal(mapLayerGroup({layer_type:'satellite_image',storage_path:'e/s2_during_mndwi.png'}), 'indices');
+    assert.equal(mapLayerGroup({layer_type:'ndwi'}), 'indices');
+    assert.equal(mapLayerGroup({layer_type:'satellite_image'}), 'images');
+    assert.equal(mapLayerGroup({source:'osm_exposure',layer_type:'exposed_buildings'}), 'infrastructure');
+    assert.equal(mapLayerGroup({layer_type:'ems_reference'}), 'reference');
+    assert.equal(mapLayerGroup({layer_type:'valid_coverage'}), 'flood');
+});

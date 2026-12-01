@@ -117,7 +117,8 @@ function EventPage({ slug, processingError }){
     }
 
     // Get all layers belonging to the event
-    const layers = (event.event_layers ?? []).filter(layer => layer.layer_type !== "flood_mask" || layer.kind !== "raster");
+    const hasOsm = products.some(p => p.source === "osm" && p.storage_path);
+    const layers = (event.event_layers ?? []).filter(l => !(hasOsm && l.source === "osm" && l.status === "unavailable")).filter(layer => layer.layer_type !== "flood_mask" || layer.kind !== "raster");
     const ownEvent = user && event.created_by === user.id;
     const companyAccess = membership?.company_id === event.company_id && membership?.profile_complete;
     const canProcess = event.visibility === "private" && (event.company_id
@@ -158,7 +159,7 @@ function EventPage({ slug, processingError }){
                 </label>}
                 {/* Display the event zone, real roads and EMS flood zones */}
                 {(event.aoi_geojson || roadsLayer || emsLayers.length > 0 || imageLayers.length > 0 || mapProducts.length > 0) && (
-                    <EventMap
+                    <EventMap key={shown?.id ?? event.id}
                         properties={event.visibility === "private" && membership?.company_id === event.company_id && membership?.profile_complete && propertyMarkers?.eventId === event.id ? propertyMarkers.rows : []}
                         aoi={event.aoi_geojson}
                         roadsLayer={roadsLayer}

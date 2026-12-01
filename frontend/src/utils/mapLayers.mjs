@@ -13,3 +13,20 @@ export function latestImageLayers(layers) {
     return [...latest.values()].sort((a, b) => !a.acquired_at - !b.acquired_at
         || (a.acquired_at ?? "").localeCompare(b.acquired_at ?? ""));
 }
+
+export const layerGroups = {
+    flood: ["Inundație", "Extinderea și măștile arată detecțiile potențiale. Acoperirea validă delimitează zona analizată."],
+    images: ["Imagini satelitare", "Imagini radar VV/VH și imagini optice în culori naturale."],
+    indices: ["Indici de apă", "În previzualizările NDWI și MNDWI, valorile cresc de la brun spre albastru."],
+    infrastructure: ["Infrastructură", "Drumuri și clădiri cartografiate. Straturile de expunere arată intersecția cu zona potențial inundată."],
+    reference: ["Zonă și referințe", "Conturul punctat delimitează evenimentul. Poligoanele EMS oferă o referință independentă."],
+};
+
+export function mapLayerGroup(layer) {
+    if (["osm", "osm_exposure"].includes(layer.source)) return "infrastructure";
+    if (layer.layer_type === "ems_reference") return "reference";
+    const file = (layer.storage_path || "").split("/").pop();
+    if (["ndwi","mndwi"].includes(layer.layer_type) || /(?:^|_)(?:m?ndwi)(?:_|\.)/i.test(file)) return "indices";
+    if (["satellite_image","true_colour"].includes(layer.layer_type)) return "images";
+    return "flood";
+}
