@@ -1,11 +1,12 @@
 """Sursele rulează în paralel; stările trimise în baza de date rămân complete."""
 import os
 import threading
+from pathlib import Path
 
 os.environ.setdefault("SUPABASE_URL", "https://example.supabase.co")
 os.environ.setdefault("SUPABASE_SERVICE_ROLE_KEY", "test-key")
 
-from backend import orchestrator  # noqa: E402
+from backend import exporter, orchestrator  # noqa: E402
 
 EVENT = {"id": "e1", "slug": "test", "started_at": "2024-09-14T00:00:00Z", "ended_at": "2024-09-25T00:00:00Z",
          "aoi_geojson": {"type": "Polygon", "coordinates": [[[27.9, 45.6], [28.0, 45.6], [28.0, 45.7], [27.9, 45.6]]]}}
@@ -80,3 +81,115 @@ def test_two_events_do_not_process_at_once(monkeypatch):
         first.result()
         second.result()
     assert order == [("start", "1"), ("end", "1"), ("start", "2"), ("end", "2")]
+
+
+def test_s1_road_files_reach_event_layers_with_observation_metadata(monkeypatch, tmp_path):
+    flood_path = tmp_path / "flood.geojson"
+    flood_path.write_text('{"type":"FeatureCollection","features":[]}', encoding="utf-8")
+    osm_roads = tmp_path / "osm_roads.geojson"
+    osm_roads.write_text('{"type":"FeatureCollection","features":[]}', encoding="utf-8")
+    observation = {
+        "source": "sentinel1",
+        "status": "ready",
+        "observation_id": "s1-observation",
+        "acquired_at": "2024-09-15T08:00:00Z",
+        "layers": [{"layer_type": "flood_extent", "local_path": str(flood_path)}],
+    }
+    calls = []
+
+    def analyze(event, obs, osm_data, output_dir):
+        calls.append((event, obs, osm_data, output_dir))
+        out = Path(output_dir)
+        definitions = [
+            ("road_segments", "geojson"),
+            ("road_affected", "geojson"),
+            ("road_nodata", "geojson"),
+            ("road_report_pdf", "pdf"),
+            ("road_report_csv", "csv"),
+            ("road_summary", "json"),
+        ]
+        files = []
+        for layer_type, extension in definitions:
+            path = out / f"{layer_type}.{extension}"
+            path.write_text(
+                '{"type":"FeatureCollection","features":[]}' if extension in ("geojson", "json")
+                else "test report",
+                encoding="utf-8",
+            )
+            files.append({
+                "type": layer_type,
+                "layer_type": layer_type,
+                "path": str(path),
+                "bounds": [27.7, 45.6, 27.8, 45.7] if extension == "geojson" else None,
+            })
+        return {"status": "ready", "files": files}
+
+    monkeypatch.setattr(orchestrator, "calculate_exposure", lambda *args: {"status": "ready", "files": []})
+    monkeypatch.setattr(orchestrator, "analyze_roads", analyze)
+    monkeypatch.setattr(orchestrator, "update_pipeline_run", lambda *args, **kwargs: None)
+    results = orchestrator._run_exposure(
+        EVENT, [observation], {"status": "ready", "roads": str(osm_roads)},
+        str(tmp_path / "run"), {}, "run-123",
+    )
+
+    assert len(calls) == 1
+    _, called_observation, _, output_dir = calls[0]
+    assert called_observation["observation_id"] == "s1-observation"
+    assert Path(output_dir) == tmp_path / "run" / "road_analysis" / "0"
+    road_result = next(result for result in results if result["source"] == "osm_exposure")
+
+    rows = []
+    uploaded = []
+    monkeypatch.setattr(exporter, "get_existing_layer_keys", lambda _: set())
+    monkeypatch.setattr(
+        exporter, "upload_file",
+        lambda path, key, content_type: uploaded.append((path, key, content_type)) or key,
+    )
+    monkeypatch.setattr(exporter, "insert_event_layer", lambda row: rows.append(row.copy()))
+    assert exporter.export_results("event-1", "run-123", "test-event", road_result) == 6
+
+    assert {row["layer_type"] for row in rows} == {
+        "road_segments", "road_affected", "road_nodata",
+        "road_report_pdf", "road_report_csv", "road_summary",
+    }
+    assert all(row["observation_id"] == "s1-observation" for row in rows)
+    assert all(row["acquired_at"] == "2024-09-15T08:00:00Z" for row in rows)
+    assert all(row["status"] == "available" for row in rows)
+    assert all("/run-123/" in row["storage_path"] for row in rows)
+    assert len(uploaded) == 6
+
+
+def test_road_analysis_failure_does_not_discard_exposure_result(monkeypatch, tmp_path, capsys):
+    flood_path = tmp_path / "flood.geojson"
+    flood_path.write_text('{"type":"FeatureCollection","features":[]}', encoding="utf-8")
+    osm_roads = tmp_path / "osm_roads.geojson"
+    osm_roads.write_text('{"type":"FeatureCollection","features":[]}', encoding="utf-8")
+    observation = {
+        "source": "sentinel1",
+        "status": "ready",
+        "observation_id": "s1-observation",
+        "layers": [{"layer_type": "flood_extent", "local_path": str(flood_path)}],
+    }
+
+    def fail_analysis(*args):
+        raise RuntimeError("test road failure")
+
+    monkeypatch.setattr(orchestrator, "calculate_exposure", lambda *args: {"status": "ready", "files": []})
+    monkeypatch.setattr(orchestrator, "analyze_roads", fail_analysis)
+    monkeypatch.setattr(orchestrator, "update_pipeline_run", lambda *args, **kwargs: None)
+    results = orchestrator._run_exposure(
+        EVENT, [observation], {"status": "ready", "roads": str(osm_roads)},
+        str(tmp_path / "run"), {}, "run-123",
+    )
+
+    assert [result["source"] for result in results] == ["exposure"]
+    assert "test road failure" in capsys.readouterr().out
+
+
+def test_road_layer_names_are_not_normalized_to_roads():
+    layer_types = (
+        "road_segments", "road_affected", "road_nodata",
+        "road_report_pdf", "road_report_csv", "road_summary",
+    )
+    for layer_type in layer_types:
+        assert exporter._normalize_layer_type(layer_type, "osm_exposure", "geojson") == layer_type
