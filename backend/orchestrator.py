@@ -154,6 +154,20 @@ def _is_file(path) -> bool:
         return False
 
 
+def road_observation_result(event, obs, osm, folder):
+    folder.mkdir(parents=True, exist_ok=True)
+    roads = analyze_roads(event, obs, osm, str(folder))
+    if roads.get("status") != "ready" or not roads.get("files"):
+        raise ValueError(roads.get("reason") or "Analiza drumurilor nu a generat fișiere.")
+    return {
+        "source": "osm_exposure", "status": "ready",
+        "observations": [{
+            "observation_id": obs["observation_id"], "acquired_at": obs["acquired_at"],
+            "files": roads["files"],
+        }],
+    }
+
+
 def _run_exposure(event: dict, observations: list[dict], osm_result: dict, out_dir: str, source_status: dict, run_id: str) -> list[dict]:
     if not isinstance(osm_result, dict) or osm_result.get("status") != "ready" or not observations:
         return []
@@ -161,6 +175,7 @@ def _run_exposure(event: dict, observations: list[dict], osm_result: dict, out_d
     source_status["exposure"] = "processing"
     update_pipeline_run(run_id, source_status=source_status)
     exposure_results = []
+    road_failed = False
 
     try:
         for index, obs in enumerate(observations):
@@ -173,25 +188,18 @@ def _run_exposure(event: dict, observations: list[dict], osm_result: dict, out_d
                     and _is_file(roads_path) and _has_flood_file(obs)):
                 try:
                     road_dir = Path(out_dir) / "road_analysis" / str(index)
-                    road_dir.mkdir(parents=True, exist_ok=True)
-                    roads = analyze_roads(event, obs, osm_result, str(road_dir))
-                    if isinstance(roads, dict) and roads.get("status") == "ready" and roads.get("files"):
-                        exposure_results.append({
-                            "source": "osm_exposure",
-                            "status": "ready",
-                            "observations": [{
-                                "observation_id": obs.get("observation_id"),
-                                "acquired_at": obs.get("acquired_at"),
-                                "files": roads["files"],
-                            }],
-                        })
+                    exposure_results.append(road_observation_result(event, obs, osm_result, road_dir))
                 except Exception as error:
+                    road_failed = True
                     print(
                         f"[road analysis FAILED] run={run_id} "
                         f"observation={obs.get('observation_id')}: {error}",
                         flush=True,
                     )
-        source_status["exposure"] = "ready" if exposure_results else "waiting_for_data"
+        if road_failed:
+            source_status["exposure"] = "failed"
+        else:
+            source_status["exposure"] = "ready" if exposure_results else "waiting_for_data"
     except Exception as error:
         source_status["exposure"] = "failed"
         exposure_results.append({

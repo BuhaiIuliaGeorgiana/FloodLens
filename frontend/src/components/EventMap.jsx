@@ -137,42 +137,28 @@ function EventMap({ aoi, roadsLayer, emsLayers, roadAnalysisLayers = [], imageLa
             setFloods([]);
             setRoadAnalysis([]);
 
-            try{
-                // Download road, EMS, and road-analysis files at the same time.
-                // Satellite PNGs are loaded separately by ImageOverlay.
-                const [roadsData, emsData, roadAnalysisData] = await Promise.all([
-                    roadsLayer
-                        ? loadGeoJson(roadsLayer.storage_path)
-                        : null,
-                    Promise.all(emsLayers.map(layer => loadGeoJson(layer.storage_path))),
-                    Promise.all(roadAnalysisLayers.map(layer => loadGeoJson(layer.storage_path))),
-                ]);
-
-                if(!ignore){
-                    setRoads(roadsData);
-                    setFloods(
-                        emsLayers.map((layer, index) => ({
-                            layer,
-                            data: emsData[index],
-                        }))
-                    );
-                    setRoadAnalysis(
-                        roadAnalysisLayers.map((layer, index) => ({
-                            layer,
-                            data: roadAnalysisData[index],
-                        }))
-                    );
-                }
-
-            }catch(err){
-                if(!ignore){
-                    setError(err.message);
-                }
-            }finally{
-                if(!ignore){
-                    setLoading(false);
+            const errors = [];
+            async function load(layer) {
+                try {
+                    const data = await loadGeoJson(layer.storage_path);
+                    return {layer, data};
+                } catch (error) {
+                    errors.push(layer.layer_type + " (" + error.message + ")");
+                    return null;
                 }
             }
+
+            const [base, ems, analysis] = await Promise.all([
+                roadsLayer ? load(roadsLayer) : null,
+                Promise.all(emsLayers.map(load)),
+                Promise.all(roadAnalysisLayers.map(load)),
+            ]);
+            if (ignore) return;
+            setRoads(base?.data ?? null);
+            setFloods(ems.filter(Boolean));
+            setRoadAnalysis(analysis.filter(Boolean));
+            if (errors.length) setError(errors.join(", "));
+            setLoading(false);
         }
 
         loadLayers();

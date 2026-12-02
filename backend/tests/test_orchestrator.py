@@ -177,11 +177,13 @@ def test_road_analysis_failure_does_not_discard_exposure_result(monkeypatch, tmp
     monkeypatch.setattr(orchestrator, "calculate_exposure", lambda *args: {"status": "ready", "files": []})
     monkeypatch.setattr(orchestrator, "analyze_roads", fail_analysis)
     monkeypatch.setattr(orchestrator, "update_pipeline_run", lambda *args, **kwargs: None)
+    statuses = {}
     results = orchestrator._run_exposure(
         EVENT, [observation], {"status": "ready", "roads": str(osm_roads)},
-        str(tmp_path / "run"), {}, "run-123",
+        str(tmp_path / "run"), statuses, "run-123",
     )
 
+    assert statuses["exposure"] == "failed"
     assert [result["source"] for result in results] == ["exposure"]
     assert "test road failure" in capsys.readouterr().out
 

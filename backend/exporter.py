@@ -14,7 +14,7 @@ from rasterio.warp import (
     transform_bounds,
 )
 
-from .supabase_client import get_existing_layer_keys, upload_file, insert_event_layer
+from .supabase_client import get_existing_layer_keys, upload_file, insert_event_layer, update_observation_layer
 
 
 MNDWI_COLORMAP = LinearSegmentedColormap.from_list(
@@ -230,6 +230,7 @@ def export_results(
     slug: str,
     result: dict,
     default_bounds: list[float] | None = None,
+    *, revision: str | None = None,
 ) -> int:
     source = result.get("source", "unknown")
     existing = get_existing_layer_keys(event_id)
@@ -289,7 +290,9 @@ def export_results(
                 storage_folder = f"{slug}/{source}/{date_folder}"
             key = (source, _normalize_timestamp(acquired_at), layer_type, observation_id, run_id if observation_id else None)
 
-            if key in existing:
+            if revision and observation_id:
+                storage_folder += f"/{_safe_segment(revision)}"
+            elif key in existing:
                 continue
 
             bounds = item.get("bounds")
@@ -308,7 +311,7 @@ def export_results(
             else:
                 upload_file(upload_path, storage_path, _content_type(upload_path))
 
-            insert_event_layer({
+            row = {
                 "event_id": event_id,
                 "run_id": run_id,
                 "source": source,
@@ -321,7 +324,11 @@ def export_results(
                 "acquired_at": acquired_at,
                 "bounds": bounds,
                 "observation_id": observation_id,
-            })
+            }
+            if key in existing:
+                update_observation_layer(row)
+            else:
+                insert_event_layer(row)
             existing.add(key)
             saved_count += 1
 
