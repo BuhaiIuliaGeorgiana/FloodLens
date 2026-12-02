@@ -3,6 +3,7 @@ import os
 from concurrent.futures import ThreadPoolExecutor
 from threading import Lock
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from shapely.geometry import shape
 
 from .config import OUTPUT_DIR
@@ -14,6 +15,7 @@ from .supabase_client import get_event, update_pipeline_run
 from sentinel1.pipeline import process_sentinel1
 from pipelines.osm.fetch_osm import fetch_osm
 from pipelines.osm.exposure import calculate_exposure
+from pipelines.osm import analyze_roads
 
 _s2_module = importlib.import_module("sentinel2.pipeline")
 process_sentinel2 = _s2_module.process_sentinel2
@@ -121,8 +123,39 @@ def _run_safely(name: str, fn, event: dict, output_dir: str, source_status: dict
         _set_source_status(run_id, source_status, name, normalized)
 
 
+def _has_flood_file(observation: dict) -> bool:
+    candidates = list(observation.get("layers") or [])
+    files = observation.get("files")
+    if isinstance(files, dict):
+        candidates.extend(
+            {"type": kind, "path": value if isinstance(value, str) else
+             (value or {}).get("path") or (value or {}).get("local_path")}
+            for kind, value in files.items()
+        )
+    elif isinstance(files, list):
+        candidates.extend(files)
+
+    for item in candidates:
+        if not isinstance(item, dict):
+            continue
+        path = item.get("path") or item.get("local_path")
+        if ("flood" in str(item.get("type") or item.get("layer_type") or "").lower()
+                and _is_file(path)):
+            return True
+    return False
+
+
+def _is_file(path) -> bool:
+    if not isinstance(path, (str, os.PathLike)):
+        return False
+    try:
+        return Path(path).is_file()
+    except (OSError, ValueError):
+        return False
+
+
 def _run_exposure(event: dict, observations: list[dict], osm_result: dict, out_dir: str, source_status: dict, run_id: str) -> list[dict]:
-    if osm_result.get("status") != "ready" or not observations:
+    if not isinstance(osm_result, dict) or osm_result.get("status") != "ready" or not observations:
         return []
 
     source_status["exposure"] = "processing"
@@ -130,11 +163,34 @@ def _run_exposure(event: dict, observations: list[dict], osm_result: dict, out_d
     exposure_results = []
 
     try:
-        for obs in observations:
+        for index, obs in enumerate(observations):
             exp = calculate_exposure(event, obs, osm_result, out_dir)
             if isinstance(exp, dict):
                 exp.setdefault("source", "exposure")
                 exposure_results.append(exp)
+            roads_path = osm_result.get("roads") if isinstance(osm_result, dict) else None
+            if (obs.get("source") == "sentinel1" and roads_path
+                    and _is_file(roads_path) and _has_flood_file(obs)):
+                try:
+                    road_dir = Path(out_dir) / "road_analysis" / str(index)
+                    road_dir.mkdir(parents=True, exist_ok=True)
+                    roads = analyze_roads(event, obs, osm_result, str(road_dir))
+                    if isinstance(roads, dict) and roads.get("status") == "ready" and roads.get("files"):
+                        exposure_results.append({
+                            "source": "osm_exposure",
+                            "status": "ready",
+                            "observations": [{
+                                "observation_id": obs.get("observation_id"),
+                                "acquired_at": obs.get("acquired_at"),
+                                "files": roads["files"],
+                            }],
+                        })
+                except Exception as error:
+                    print(
+                        f"[road analysis FAILED] run={run_id} "
+                        f"observation={obs.get('observation_id')}: {error}",
+                        flush=True,
+                    )
         source_status["exposure"] = "ready" if exposure_results else "waiting_for_data"
     except Exception as error:
         source_status["exposure"] = "failed"
@@ -216,8 +272,11 @@ def _process_event(event_id: str, run_id: str) -> None:
 
 
 
-        all_observations = (s1_result.get("observations") or []) + (s2_result.get("observations") or [])
-        exposure_results = None
+        all_observations = [
+            {**observation, "source": source}
+            for source, result in (("sentinel1", s1_result), ("sentinel2", s2_result))
+            for observation in (result.get("observations") or [])
+        ]
         exposure_results = _run_exposure(event, all_observations, osm_result, out_dir, source_status, run_id)
         for res in [s1_result, s2_result, osm_result, *exposure_results]:
             if res:

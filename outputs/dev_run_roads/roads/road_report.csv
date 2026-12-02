@@ -1,0 +1,291 @@
+segment_id,osm_id,name_display,fclass,total_m,valid_m,affected_m,affected_pct,nodata_m,observation_id,observation_date,source,event_id
+265909506-0,265909506,fără nume,unclassified,608.0,110.5,0.0,0.0,497.6,dev,,sentinel1,dev-roads
+1135923091-1,1135923091,Strada Nicolae Bălcescu,residential,127.7,30.7,0.0,0.0,97.1,dev,,sentinel1,dev-roads
+237715083-2,237715083,Strada Unirea Principatelor,residential,1090.7,681.9,0.0,0.0,408.8,dev,,sentinel1,dev-roads
+237715048-3,237715048,fără nume,residential,390.8,42.1,0.0,0.0,348.7,dev,,sentinel1,dev-roads
+237715085-4,237715085,Strada Elena Doamna,residential,958.9,573.6,0.0,0.0,385.4,dev,,sentinel1,dev-roads
+237714995-5,237714995,Strada Petru Rareș,residential,452.8,452.8,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237714986-6,237714986,Strada Ștefan cel Mare,residential,456.7,456.7,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237714981-7,237714981,Strada Alexandru Cel Bun,residential,468.4,444.0,0.0,0.0,24.5,dev,,sentinel1,dev-roads
+237715038-8,237715038,Strada Dragoș Vodă,residential,191.8,191.8,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237715034-9,237715034,Strada Podului,residential,289.3,268.3,0.0,0.0,21.0,dev,,sentinel1,dev-roads
+316398033-10,316398033,fără nume,track,4738.1,4265.8,0.0,0.0,472.2,dev,,sentinel1,dev-roads
+316402544-11,316402544,fără nume,unclassified,5996.6,4792.3,10.0,0.2,1204.2,dev,,sentinel1,dev-roads
+716043205-12,716043205,fără nume,track,2115.2,259.7,0.0,0.0,1855.5,dev,,sentinel1,dev-roads
+663910892-13,663910892,fără nume,track,3504.0,2495.7,0.0,0.0,1008.3,dev,,sentinel1,dev-roads
+237715008-14,237715008,fără nume,residential,838.3,249.2,0.0,0.0,589.1,dev,,sentinel1,dev-roads
+237715017-15,237715017,Aleea Pădurii,residential,193.5,0.0,0.0,,193.5,dev,,sentinel1,dev-roads
+1151925565-16,1151925565,Aleea Nucilor,living_street,136.9,102.1,0.0,0.0,34.8,dev,,sentinel1,dev-roads
+663909338-17,663909338,fără nume,track,3132.4,2878.6,0.0,0.0,253.8,dev,,sentinel1,dev-roads
+237715076-18,237715076,Strada Castanilor,residential,555.0,555.0,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+716284124-19,716284124,Aleea Zefirului,residential,155.9,155.9,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237715050-20,237715050,Strada Dimitrie Cantemir,residential,355.7,199.4,0.0,0.0,156.3,dev,,sentinel1,dev-roads
+237715086-21,237715086,Strada Strugurilor,residential,130.5,130.5,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237714990-22,237714990,Strada Belșugului,residential,430.3,430.3,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1135923088-23,1135923088,Strada Galați,secondary,1711.6,1527.2,0.0,0.0,184.4,dev,,sentinel1,dev-roads
+237715079-24,237715079,fără nume,residential,216.2,216.2,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237714985-25,237714985,Strada Mioriței,residential,246.2,246.2,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237714997-26,237714997,Strada Păcii,residential,674.2,674.2,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237714996-27,237714996,Aleea Primăverii,residential,144.0,144.0,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237715015-28,237715015,Strada Pieții,residential,374.0,374.0,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1176012651-29,1176012651,fără nume,service,106.7,106.7,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237715052-30,237715052,Strada Independenței,residential,409.2,409.2,10.2,2.5,0.0,dev,,sentinel1,dev-roads
+237714989-31,237714989,fără nume,residential,708.5,708.5,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237715005-32,237715005,fără nume,residential,1509.7,1509.7,126.1,8.4,0.0,dev,,sentinel1,dev-roads
+721861292-33,721861292,fără nume,residential,223.3,223.3,77.9,34.9,0.0,dev,,sentinel1,dev-roads
+724251834-34,724251834,fără nume,residential,191.5,191.5,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+234875030-35,234875030,Strada Mușețelului,residential,296.2,296.2,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1106813443-36,1106813443,fără nume,service,46.8,46.8,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+234874310-37,234874310,Strada Muzeului,residential,472.3,472.3,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1106813444-38,1106813444,fără nume,service,146.1,146.1,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+716043215-39,716043215,Strada Galați,secondary,574.2,574.2,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+716284123-40,716284123,fără nume,residential,74.0,74.0,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1176012650-41,1176012650,fără nume,service,12.5,12.5,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+716329362-42,716329362,fără nume,residential,10.8,10.8,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+716284119-43,716284119,fără nume,service,103.3,103.3,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1176012647-44,1176012647,fără nume,service,20.8,20.8,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237715062-45,237715062,fără nume,residential,409.0,409.0,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1176012648-46,1176012648,fără nume,footway,38.8,38.8,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+716284120-47,716284120,fără nume,residential,11.2,11.2,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+716329361-48,716329361,fără nume,residential,10.7,10.7,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1176012649-49,1176012649,fără nume,residential,204.3,204.3,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+716284121-50,716284121,fără nume,residential,11.0,11.0,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237715074-51,237715074,fără nume,residential,346.3,346.3,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+716284122-52,716284122,fără nume,residential,11.7,11.7,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+716284118-53,716284118,fără nume,residential,11.2,11.2,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+716043216-54,716043216,Strada Galați,secondary,52.5,52.5,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1151925567-55,1151925567,fără nume,residential,219.8,219.8,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237714991-56,237714991,Strada Tecuci,residential,237.9,237.9,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1106813799-57,1106813799,fără nume,residential,20.2,20.2,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1106813800-58,1106813800,fără nume,residential,384.7,384.7,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+716043209-59,716043209,fără nume,residential,120.1,120.1,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1151925566-60,1151925566,Aleea Florilor,residential,68.0,68.0,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237715078-61,237715078,Strada Tecuci,residential,472.9,472.9,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237714994-62,237714994,fără nume,residential,201.9,201.9,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+716284117-63,716284117,fără nume,residential,83.7,64.0,0.0,0.0,19.8,dev,,sentinel1,dev-roads
+237715001-64,237715001,fără nume,residential,536.1,536.1,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+716043212-65,716043212,fără nume,residential,42.2,42.2,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+716043213-66,716043213,fără nume,residential,44.7,44.7,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237714999-67,237714999,fără nume,residential,821.3,368.6,0.0,0.0,452.7,dev,,sentinel1,dev-roads
+237715029-68,237715029,fără nume,residential,174.2,174.2,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+716043211-69,716043211,fără nume,residential,314.0,266.2,0.0,0.0,47.7,dev,,sentinel1,dev-roads
+1517293630-70,1517293630,fără nume,service,96.8,96.8,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237715089-71,237715089,Strada Băii,residential,443.7,443.7,23.7,5.3,0.0,dev,,sentinel1,dev-roads
+958180147-72,958180147,Strada Galați,secondary,13.1,13.1,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+958180146-73,958180146,Strada Suhurlui,secondary,111.3,111.3,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1517293629-74,1517293629,fără nume,service,115.4,115.4,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237715295-75,237715295,fără nume,residential,353.7,353.7,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1106813797-76,1106813797,fără nume,service,379.7,379.7,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+234875039-77,234875039,fără nume,residential,451.5,451.5,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1151925568-78,1151925568,Strada Nordului,residential,286.2,286.2,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+704740722-79,704740722,Strada Nordului,residential,127.2,127.2,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237715287-80,237715287,fără nume,residential,94.3,94.3,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237715293-81,237715293,Strada Berzei,residential,239.1,239.1,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+716043208-82,716043208,fără nume,residential,10.6,10.6,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+716043207-83,716043207,fără nume,residential,395.3,395.3,4.7,1.2,0.0,dev,,sentinel1,dev-roads
+234875165-84,234875165,fără nume,residential,170.5,170.5,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+234875166-85,234875166,Strada Arțarului,residential,206.7,206.7,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+234875168-86,234875168,Strada Narciselor,residential,234.0,234.0,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+234875169-87,234875169,Strada Grădinei,residential,256.2,256.2,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+69995147-88,69995147,Strada Suhurlui,secondary,1994.3,1976.8,0.0,0.0,17.5,dev,,sentinel1,dev-roads
+234875163-89,234875163,Strada Gloriei,residential,245.9,245.9,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+234875167-90,234875167,Strada Petuniilor,residential,278.3,278.3,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+234874309-91,234874309,Strada Stejarului,residential,842.2,755.3,0.0,0.0,86.9,dev,,sentinel1,dev-roads
+234874307-92,234874307,Strada Nouă,residential,533.7,533.7,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+234875170-93,234875170,fără nume,residential,239.4,239.4,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237715951-94,237715951,fără nume,residential,347.1,347.1,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237715937-95,237715937,fără nume,residential,397.1,397.1,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237715959-96,237715959,fără nume,residential,568.0,543.0,0.0,0.0,25.0,dev,,sentinel1,dev-roads
+237715942-97,237715942,fără nume,residential,268.2,117.9,0.0,0.0,150.3,dev,,sentinel1,dev-roads
+237715943-98,237715943,fără nume,residential,321.7,321.7,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237715950-99,237715950,fără nume,residential,325.6,325.6,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+725217701-100,725217701,Strada Galați,secondary,221.6,221.6,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+721853565-101,721853565,Aleea Izvorului,residential,279.8,155.5,0.0,0.0,124.3,dev,,sentinel1,dev-roads
+237715027-102,237715027,Strada Tineretului,residential,667.3,664.6,0.0,0.0,2.6,dev,,sentinel1,dev-roads
+265909513-103,265909513,Strada Bisericii,residential,161.7,161.7,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+265909577-104,265909577,Aleea Crinului,residential,110.2,110.2,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1137820280-105,1137820280,Strada Valea Satului,residential,528.8,528.8,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+725217700-106,725217700,Strada Galați,secondary,61.7,61.7,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+265909524-107,265909524,Strada Bisericii,residential,502.1,452.6,0.0,0.0,49.5,dev,,sentinel1,dev-roads
+265909575-108,265909575,Strada Mihail Sadoveanu,residential,616.4,513.9,0.0,0.0,102.5,dev,,sentinel1,dev-roads
+1137820284-109,1137820284,Aleea Lucian Blaga,residential,70.6,9.7,0.0,0.0,60.9,dev,,sentinel1,dev-roads
+265909573-110,265909573,Aleea Octavian Goga,residential,136.7,90.4,0.0,0.0,46.3,dev,,sentinel1,dev-roads
+725220998-111,725220998,Strada Eternității,residential,63.2,32.8,0.0,0.0,30.5,dev,,sentinel1,dev-roads
+724841631-112,724841631,Strada Bisericii,residential,30.9,30.9,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+724841632-113,724841632,Strada Bisericii,residential,28.7,28.7,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237715004-114,237715004,Strada Costache Conachi,residential,94.2,94.2,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1137820282-115,1137820282,Calea Vladimirești,residential,521.2,387.5,0.0,0.0,133.8,dev,,sentinel1,dev-roads
+237715064-116,237715064,Strada Bisericii,residential,226.6,226.6,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+265909526-117,265909526,Strada Suhurlui,residential,112.3,112.3,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+265909518-118,265909518,Strada Mihai Viteazu,residential,121.6,51.3,0.0,0.0,70.3,dev,,sentinel1,dev-roads
+1137820286-119,1137820286,Strada Vișinului,residential,180.6,115.7,0.0,0.0,64.9,dev,,sentinel1,dev-roads
+1137820287-120,1137820287,Strada Eternității,residential,250.2,158.9,0.0,0.0,91.3,dev,,sentinel1,dev-roads
+1135923087-121,1135923087,Aleea Mihai Eminescu,residential,116.5,88.4,0.0,0.0,28.1,dev,,sentinel1,dev-roads
+1135923086-122,1135923086,Aleea Ion Creangă,residential,219.0,178.1,0.0,0.0,41.0,dev,,sentinel1,dev-roads
+237715059-123,237715059,Strada Costache Conachi,residential,217.1,217.1,34.7,16.0,0.0,dev,,sentinel1,dev-roads
+265909507-124,265909507,Strada Alexandru Ioan Cuza,residential,1020.7,1020.7,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+724841634-125,724841634,fără nume,residential,23.8,23.8,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+725217703-126,725217703,Strada Galați,secondary,1793.0,1757.5,0.0,0.0,35.4,dev,,sentinel1,dev-roads
+1135923084-127,1135923084,fără nume,residential,76.9,0.0,0.0,,76.9,dev,,sentinel1,dev-roads
+237715054-128,237715054,Strada Burebista,residential,180.6,169.2,0.0,0.0,11.4,dev,,sentinel1,dev-roads
+724841633-129,724841633,Strada Alexandru Ioan Cuza,residential,332.5,332.5,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237715019-130,237715019,fără nume,residential,113.0,113.0,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1137820296-131,1137820296,Aleea Toporașului,residential,66.4,66.4,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+265909503-132,265909503,Strada Suhurlui,residential,434.3,434.3,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237715032-133,237715032,Strada Școlii,residential,677.4,677.4,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1137820294-134,1137820294,Strada Ioan Slavici,residential,53.6,53.6,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+265909501-135,265909501,Strada Ion Luca Caragiale,residential,353.3,117.2,0.0,0.0,236.1,dev,,sentinel1,dev-roads
+826084725-136,826084725,fără nume,unclassified,1834.8,1804.7,0.0,0.0,30.1,dev,,sentinel1,dev-roads
+1137820295-137,1137820295,Strada Ion Luca Caragiale,residential,69.8,24.9,0.0,0.0,44.9,dev,,sentinel1,dev-roads
+1137820292-138,1137820292,Strada Breana,residential,50.1,50.1,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1137820285-139,1137820285,Strada Breana,residential,237.0,237.0,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1135923085-140,1135923085,fără nume,residential,152.2,152.2,124.2,81.6,0.0,dev,,sentinel1,dev-roads
+237714993-141,237714993,Strada Avram Iancu,residential,205.3,205.3,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237715069-142,237715069,Strada Decebal,residential,361.1,322.7,0.0,0.0,38.3,dev,,sentinel1,dev-roads
+265909516-143,265909516,Aleea Socului,residential,158.9,158.9,10.8,6.8,0.0,dev,,sentinel1,dev-roads
+237715021-144,237715021,Strada Traian,residential,513.5,513.5,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1137820291-145,1137820291,Aleea Lalelei,residential,63.4,63.4,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237714987-146,237714987,Strada Narcisei,residential,156.3,156.3,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+718777942-147,718777942,fără nume,residential,203.3,203.3,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237715025-148,237715025,Strada Romaniței,residential,128.3,128.3,23.7,18.5,0.0,dev,,sentinel1,dev-roads
+718777941-149,718777941,Strada Alexandru Ioan Cuza,residential,144.3,144.3,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+724841636-150,724841636,Strada Vasile Alecsandri,residential,247.7,35.4,0.0,0.0,212.3,dev,,sentinel1,dev-roads
+1135923089-151,1135923089,Aleea Mihail Kogălniceanu,residential,53.8,53.8,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237715011-152,237715011,Strada Basarab I,residential,278.0,121.9,0.0,0.0,156.1,dev,,sentinel1,dev-roads
+724841637-153,724841637,Strada Basarab I,residential,325.8,325.8,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237715013-154,237715013,Strada Carol I,residential,325.0,325.0,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1135923090-155,1135923090,Aleea Moș Ion Roată,residential,146.9,117.5,0.0,0.0,29.4,dev,,sentinel1,dev-roads
+237715072-156,237715072,Strada Costache Negri,residential,836.6,714.4,0.0,0.0,122.2,dev,,sentinel1,dev-roads
+237715088-157,237715088,Strada Ferdinand I,residential,560.7,560.7,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237715000-158,237715000,Strada Tudor Vladimirescu,residential,571.3,571.3,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237714982-159,237714982,Strada Constantin Brâncoveanu,residential,569.8,565.0,0.0,0.0,4.8,dev,,sentinel1,dev-roads
+237715056-160,237715056,fără nume,residential,139.6,139.6,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+721855106-161,721855106,Strada Școlii,residential,68.2,68.2,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+721853566-162,721853566,Strada Mihai Eminescu,residential,265.9,235.2,0.0,0.0,30.7,dev,,sentinel1,dev-roads
+237714992-163,237714992,Strada Mihai Eminescu,residential,288.3,288.3,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1137820289-164,1137820289,Aleea Salcâmului,residential,65.1,65.1,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237714998-165,237714998,Strada Mihai Eminescu,residential,353.5,325.1,0.0,0.0,28.4,dev,,sentinel1,dev-roads
+237715002-166,237715002,Strada Mihai Eminescu,residential,606.1,552.9,0.0,0.0,53.3,dev,,sentinel1,dev-roads
+1137820288-167,1137820288,Strada Breana,residential,59.2,38.1,0.0,0.0,21.1,dev,,sentinel1,dev-roads
+237715045-168,237715045,Strada Breana,residential,759.0,457.2,0.0,0.0,301.8,dev,,sentinel1,dev-roads
+721855105-169,721855105,Aleea Liliacului,residential,90.8,90.8,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1137820293-170,1137820293,Aleea Duzilor,residential,76.8,76.8,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1137820290-171,1137820290,Aleea Iasomiei,residential,47.4,47.4,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1135923083-172,1135923083,Strada Carol I,secondary,203.2,203.2,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+725217702-173,725217702,Strada Carol I,secondary,35.9,35.9,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+876351072-174,876351072,fără nume,residential,96.7,96.7,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237714988-175,237714988,Strada Nucului,residential,575.4,543.2,0.0,0.0,32.2,dev,,sentinel1,dev-roads
+237715087-176,237715087,Strada Salciei,residential,567.4,534.1,0.0,0.0,33.2,dev,,sentinel1,dev-roads
+876351070-177,876351070,fără nume,service,237.0,176.0,0.0,0.0,61.0,dev,,sentinel1,dev-roads
+876351071-178,876351071,fără nume,residential,531.0,379.5,10.3,2.7,151.5,dev,,sentinel1,dev-roads
+721855104-179,721855104,fără nume,residential,377.4,377.4,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237714983-180,237714983,Strada Eroilor,residential,562.1,539.3,0.0,0.0,22.8,dev,,sentinel1,dev-roads
+1135923082-181,1135923082,Strada Mihai Viteazu,residential,449.6,449.6,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+724841635-182,724841635,Strada Vlad Țepeș,residential,454.6,439.6,0.0,0.0,14.9,dev,,sentinel1,dev-roads
+57898612-183,57898612,Strada Alexandru Ioan Cuza,secondary,2027.1,2027.1,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1106816004-184,1106816004,fără nume,track,240.4,240.4,10.7,4.5,0.0,dev,,sentinel1,dev-roads
+237715003-185,237715003,Strada Mircea Cel Bătrân,residential,451.3,451.3,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237715081-186,237715081,fără nume,residential,1156.2,1156.2,70.4,6.1,0.0,dev,,sentinel1,dev-roads
+721861293-187,721861293,fără nume,residential,261.3,261.3,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+724248626-188,724248626,fără nume,residential,250.6,250.6,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+724248625-189,724248625,fără nume,residential,10.3,10.3,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1106816003-190,1106816003,fără nume,track,27.4,27.4,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1106816005-191,1106816005,fără nume,track,285.4,285.4,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+234874668-192,234874668,fără nume,residential,833.9,635.6,0.0,0.0,198.3,dev,,sentinel1,dev-roads
+721861294-193,721861294,fără nume,residential,187.2,153.9,0.0,0.0,33.3,dev,,sentinel1,dev-roads
+234874677-194,234874677,fără nume,residential,478.0,478.0,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+724251833-195,724251833,fără nume,residential,363.9,363.9,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+234874675-196,234874675,Strada Gerului,residential,532.9,496.8,0.0,0.0,36.1,dev,,sentinel1,dev-roads
+234874682-197,234874682,Strada Turturele,residential,531.6,505.0,0.0,0.0,26.6,dev,,sentinel1,dev-roads
+234874684-198,234874684,fără nume,residential,542.4,497.1,0.0,0.0,45.4,dev,,sentinel1,dev-roads
+234874374-199,234874374,Strada Pelinului,residential,1064.7,1064.7,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+234874694-200,234874694,fără nume,residential,779.6,779.6,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+234874228-201,234874228,Strada Cooperatorilor,residential,1192.5,1192.5,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+721861291-202,721861291,fără nume,residential,347.4,347.4,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1151925577-203,1151925577,Aleea Teilor,living_street,98.7,98.7,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1151925576-204,1151925576,Aleea Școlii,residential,73.7,73.7,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+234874687-205,234874687,fără nume,residential,310.5,310.5,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+721861290-206,721861290,fără nume,residential,754.4,754.4,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+721861295-207,721861295,fără nume,residential,123.8,123.8,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+721861298-208,721861298,fără nume,residential,136.0,136.0,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+234874227-209,234874227,Strada Morii,residential,1724.4,1677.2,0.0,0.0,47.2,dev,,sentinel1,dev-roads
+234875037-210,234875037,Strada Gorunului,residential,356.4,356.4,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+721861296-211,721861296,fără nume,residential,245.0,132.6,0.0,0.0,112.4,dev,,sentinel1,dev-roads
+721861297-212,721861297,fără nume,residential,250.4,160.0,0.0,0.0,90.4,dev,,sentinel1,dev-roads
+1151925575-213,1151925575,fără nume,residential,295.5,295.5,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1202604760-214,1202604760,fără nume,residential,264.3,193.6,0.0,0.0,70.7,dev,,sentinel1,dev-roads
+234874308-215,234874308,fără nume,residential,228.8,228.8,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+234875033-216,234875033,fără nume,residential,213.4,139.3,0.0,0.0,74.1,dev,,sentinel1,dev-roads
+234875038-217,234875038,Aleea Frunzei,residential,384.3,384.3,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+234874304-218,234874304,fără nume,residential,715.1,715.1,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+234874692-219,234874692,fără nume,residential,478.6,366.6,0.0,0.0,112.0,dev,,sentinel1,dev-roads
+234874689-220,234874689,fără nume,residential,1291.4,933.4,0.0,0.0,358.1,dev,,sentinel1,dev-roads
+234874680-221,234874680,fără nume,residential,1307.5,1173.0,0.0,0.0,134.5,dev,,sentinel1,dev-roads
+234874674-222,234874674,fără nume,residential,567.3,567.3,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+234875035-223,234875035,fără nume,residential,364.0,274.2,0.0,0.0,89.8,dev,,sentinel1,dev-roads
+234875034-224,234875034,fără nume,residential,977.9,860.6,0.0,0.0,117.4,dev,,sentinel1,dev-roads
+69995146-225,69995146,Strada Galați,secondary,2043.4,1962.9,0.0,0.0,80.5,dev,,sentinel1,dev-roads
+237715291-226,237715291,Aleea Valea Mare,residential,302.2,302.2,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237715948-227,237715948,fără nume,residential,641.9,518.6,0.0,0.0,123.3,dev,,sentinel1,dev-roads
+704739051-228,704739051,fără nume,residential,183.6,49.6,0.0,0.0,134.1,dev,,sentinel1,dev-roads
+1517293628-229,1517293628,fără nume,residential,93.8,93.8,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+234874670-230,234874670,Strada Muncii,residential,900.5,388.7,0.0,0.0,511.8,dev,,sentinel1,dev-roads
+1480364268-231,1480364268,fără nume,service,71.1,71.1,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+234875036-232,234875036,fără nume,residential,366.3,139.3,0.0,0.0,227.0,dev,,sentinel1,dev-roads
+234875031-233,234875031,fără nume,residential,505.7,505.7,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+234874306-234,234874306,fără nume,residential,415.1,383.4,0.0,0.0,31.7,dev,,sentinel1,dev-roads
+237715289-235,237715289,fără nume,residential,143.6,65.4,0.0,0.0,78.2,dev,,sentinel1,dev-roads
+237715285-236,237715285,Strada Crăiței,residential,1165.2,893.6,0.0,0.0,271.6,dev,,sentinel1,dev-roads
+234874305-237,234874305,Strada Zimbrului,residential,1841.1,1178.2,0.0,0.0,662.9,dev,,sentinel1,dev-roads
+237714984-238,237714984,Strada Ștefan cel Mare,residential,504.9,430.6,0.0,0.0,74.2,dev,,sentinel1,dev-roads
+237715057-239,237715057,Strada Frunzei,residential,228.6,108.6,0.0,0.0,120.0,dev,,sentinel1,dev-roads
+876351073-240,876351073,fără nume,track,3417.6,2839.6,10.5,0.4,578.0,dev,,sentinel1,dev-roads
+721855103-241,721855103,fără nume,residential,328.2,328.2,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+390996262-242,390996262,fără nume,service,491.0,491.0,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+704738642-243,704738642,fără nume,secondary,2562.4,2541.2,11.7,0.5,21.2,dev,,sentinel1,dev-roads
+390996263-244,390996263,fără nume,service,3216.5,3216.5,30.1,0.9,0.0,dev,,sentinel1,dev-roads
+704738641-245,704738641,fără nume,secondary,22.8,19.1,0.0,0.0,3.7,dev,,sentinel1,dev-roads
+237715955-246,237715955,fără nume,secondary,2631.9,2627.1,0.0,0.0,4.9,dev,,sentinel1,dev-roads
+716043210-247,716043210,fără nume,residential,29.1,29.1,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+716043214-248,716043214,fără nume,residential,146.6,146.6,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+716043206-249,716043206,fără nume,residential,174.9,53.5,0.0,0.0,121.4,dev,,sentinel1,dev-roads
+716025333-250,716025333,fără nume,residential,91.1,91.1,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237715006-251,237715006,fără nume,residential,1157.1,1122.1,0.0,0.0,35.0,dev,,sentinel1,dev-roads
+234875162-252,234875162,fără nume,residential,309.5,309.5,71.1,23.0,0.0,dev,,sentinel1,dev-roads
+716025334-253,716025334,fără nume,residential,611.8,611.8,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+716025332-254,716025332,fără nume,track_grade3,1181.4,697.5,0.0,0.0,483.9,dev,,sentinel1,dev-roads
+290455343-255,290455343,fără nume,unclassified,7490.5,4813.9,10.8,0.2,2676.6,dev,,sentinel1,dev-roads
+237715946-256,237715946,fără nume,residential,818.6,818.6,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+234875171-257,234875171,Strada Siretului,residential,332.2,332.2,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1151925571-258,1151925571,Strada Siretului,residential,104.6,104.6,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237715941-259,237715941,Strada Siretului,residential,153.5,45.4,0.0,0.0,108.1,dev,,sentinel1,dev-roads
+237715940-260,237715940,fără nume,residential,444.3,444.3,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237715953-261,237715953,fără nume,residential,446.4,430.0,0.0,0.0,16.5,dev,,sentinel1,dev-roads
+237715958-262,237715958,fără nume,residential,332.1,332.1,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+234875164-263,234875164,Strada Câmpului,residential,669.2,638.7,0.0,0.0,30.5,dev,,sentinel1,dev-roads
+237715949-264,237715949,fără nume,residential,245.1,245.1,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1151925573-265,1151925573,fără nume,residential,692.0,692.0,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237715947-266,237715947,Strada Frumoasei,residential,238.0,238.0,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237715939-267,237715939,Strada Horincei,residential,236.8,236.8,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237715938-268,237715938,Strada Cucului,residential,233.9,233.9,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237715956-269,237715956,fără nume,residential,95.9,95.9,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237715952-270,237715952,fără nume,residential,111.0,111.0,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237715945-271,237715945,Strada Carpați,residential,476.0,476.0,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237715957-272,237715957,Strada Covurlui,residential,618.7,618.7,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1151925572-273,1151925572,Strada Câmpului,residential,234.1,234.1,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+265908989-274,265908989,fără nume,service,343.2,343.2,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+716025331-275,716025331,fără nume,unclassified,17.8,17.8,2.7,15.2,0.0,dev,,sentinel1,dev-roads
+716025330-276,716025330,fără nume,unclassified,795.0,795.0,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+237715944-277,237715944,fără nume,unclassified,3781.7,2799.8,7.4,0.3,981.8,dev,,sentinel1,dev-roads
+663909172-278,663909172,fără nume,track,490.6,370.5,0.0,0.0,120.1,dev,,sentinel1,dev-roads
+1444972085-279,1444972085,fără nume,track,41.9,41.9,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1444972084-280,1444972084,fără nume,track,38.7,34.1,0.0,0.0,4.6,dev,,sentinel1,dev-roads
+1444972083-281,1444972083,fără nume,track,105.1,82.2,0.0,0.0,22.9,dev,,sentinel1,dev-roads
+1444972066-282,1444972066,fără nume,track,39.1,39.1,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1444979264-283,1444979264,fără nume,track,22.5,22.5,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1444972090-284,1444972090,fără nume,service,68.1,68.1,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1444979255-285,1444979255,fără nume,service,40.7,40.7,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1444972065-286,1444972065,fără nume,track,1053.0,1053.0,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+1444972111-287,1444972111,fără nume,service,60.4,60.4,0.0,0.0,0.0,dev,,sentinel1,dev-roads
+316397175-288,316397175,fără nume,track_grade3,4447.5,2493.0,0.0,0.0,1954.4,dev,,sentinel1,dev-roads
+667113581-289,667113581,fără nume,secondary,4111.0,4106.6,20.2,0.5,4.4,dev,,sentinel1,dev-roads

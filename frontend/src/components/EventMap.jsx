@@ -80,10 +80,50 @@ function bindFloodPopup(feature, leafletLayer){
         leafletLayer.bindPopup(popup);
     }
 }
-function EventMap({ aoi, roadsLayer, emsLayers, imageLayers = [], mapProducts = [], properties = [] }){
+
+function formatRoadLength(value){
+    const length = Number(value);
+    return Number.isFinite(length)
+        ? `${length.toLocaleString("ro-RO", {maximumFractionDigits:1})} m`
+        : "indisponibil";
+}
+
+function formatRoadPercentage(value){
+    if(value === null || value === undefined){
+        return "indisponibil";
+    }
+
+    const percentage = Number(value);
+    return Number.isFinite(percentage)
+        ? `${percentage.toLocaleString("ro-RO", {maximumFractionDigits:1})}%`
+        : "indisponibil";
+}
+
+function bindRoadPopup(feature, leafletLayer, segmentPropertiesById){
+    const featureProperties = feature.properties ?? {};
+    const props = {
+        ...featureProperties,
+        ...(segmentPropertiesById.get(String(featureProperties.segment_id)) ?? {}),
+    };
+    const popup = document.createElement("div");
+    popup.style.whiteSpace = "pre-line";
+    popup.textContent = [
+        `${props.name_display || "fără nume"} (OSM ${props.osm_id ?? "indisponibil"})`,
+        `Lungime analizată: ${formatRoadLength(props.valid_m)}`,
+        `Lungime posibil afectată: ${formatRoadLength(props.affected_m)}`,
+        `Procent posibil afectat: ${formatRoadPercentage(props.affected_pct)}`,
+        `Lungime fără date suficiente: ${formatRoadLength(props.nodata_m)}`,
+        `Data observației: ${props.observation_date ?? "indisponibil"} · Sursă: ${props.source ?? "indisponibil"}`,
+        "Expunere potențială, nu confirmă dacă drumul este circulabil.",
+    ].join("\n");
+    leafletLayer.bindPopup(popup);
+}
+
+function EventMap({ aoi, roadsLayer, emsLayers, roadAnalysisLayers = [], imageLayers = [], mapProducts = [], properties = [] }){
     const [productError,setProductError] = useState("");
     const [roads,setRoads] = useState(null);
     const [floods,setFloods] = useState([]);
+    const [roadAnalysis,setRoadAnalysis] = useState([]);
     const [loading,setLoading] = useState(true);
     const [error,setError] = useState("");
 
@@ -95,27 +135,31 @@ function EventMap({ aoi, roadsLayer, emsLayers, imageLayers = [], mapProducts = 
             setError("");
             setRoads(null);
             setFloods([]);
+            setRoadAnalysis([]);
 
             try{
-                // Download roads and all EMS files at the same time.
+                // Download road, EMS, and road-analysis files at the same time.
                 // Satellite PNGs are loaded separately by ImageOverlay.
-                const [roadsData, ...emsData] = await Promise.all([
+                const [roadsData, emsData, roadAnalysisData] = await Promise.all([
                     roadsLayer
                         ? loadGeoJson(roadsLayer.storage_path)
                         : null,
-
-                    ...emsLayers.map(
-                        (layer) => loadGeoJson(layer.storage_path)
-                    )
+                    Promise.all(emsLayers.map(layer => loadGeoJson(layer.storage_path))),
+                    Promise.all(roadAnalysisLayers.map(layer => loadGeoJson(layer.storage_path))),
                 ]);
 
                 if(!ignore){
                     setRoads(roadsData);
-
                     setFloods(
                         emsLayers.map((layer, index) => ({
                             layer,
-                            data: emsData[index]
+                            data: emsData[index],
+                        }))
+                    );
+                    setRoadAnalysis(
+                        roadAnalysisLayers.map((layer, index) => ({
+                            layer,
+                            data: roadAnalysisData[index],
                         }))
                     );
                 }
@@ -137,7 +181,7 @@ function EventMap({ aoi, roadsLayer, emsLayers, imageLayers = [], mapProducts = 
             ignore = true;
         };
 
-    }, [roadsLayer, emsLayers]);
+    }, [roadsLayer, emsLayers, roadAnalysisLayers]);
 
 
 
@@ -163,6 +207,45 @@ function EventMap({ aoi, roadsLayer, emsLayers, imageLayers = [], mapProducts = 
         name:`Referință EMS · ${formatDate(layer.acquired_at)}`, initial:i === floods.length-1,
         view:<GeoJSON data={data} style={{color:EMS_COLORS[i % EMS_COLORS.length],weight:1,fillOpacity:0.4}}
             onEachFeature={bindFloodPopup}/>}));
+    const roadLayerStyles = {
+        road_segments: {color:"#888", weight:2},
+        road_affected: {color:"#d32f2f", weight:5},
+        road_nodata: {color:"#f9a825", weight:4, dashArray:"6 6"},
+    };
+    const roadLayerNames = {
+        road_segments: "Drumuri (segmente)",
+        road_affected: "Drumuri: posibil afectate",
+        road_nodata: "Drumuri: fără date suficiente",
+    };
+    const roadLayerOrder = ["road_segments", "road_nodata", "road_affected"];
+    const segmentPropertiesById = new Map(
+        (roadAnalysis.find(({layer}) => layer.layer_type === "road_segments")?.data.features ?? [])
+            .filter(feature => feature.properties?.segment_id != null)
+            .map(feature => [String(feature.properties.segment_id), feature.properties])
+    );
+    const bindRoadFeaturePopup = (feature, leafletLayer) =>
+        bindRoadPopup(feature, leafletLayer, segmentPropertiesById);
+
+    for(const type of roadLayerOrder){
+        const entry = roadAnalysis.find(({layer}) => layer.layer_type === type);
+        if(!entry) continue;
+
+        const style = roadLayerStyles[type];
+        items.push({
+            id:`road-analysis:${entry.layer.id}`,
+            group:"infrastructure",
+            name:roadLayerNames[type],
+            initial:true,
+            legendStyle:style,
+            view:type === "road_segments" ? <>
+                <GeoJSON data={entry.data} style={style}/>
+                <GeoJSON data={entry.data}
+                    style={{color:"#888", opacity:0, weight:14}}
+                    onEachFeature={bindRoadFeaturePopup}/>
+            </> : <GeoJSON data={entry.data} style={style}
+                onEachFeature={bindRoadFeaturePopup}/>,
+        });
+    }
     const visible = item => choices[item.id] ?? item.initial ?? false;
 
     return(
@@ -174,7 +257,7 @@ function EventMap({ aoi, roadsLayer, emsLayers, imageLayers = [], mapProducts = 
             )}
             </div>
 
-            {loading && <p role="status">Se încarcă straturile de referință…</p>}
+            {loading && <p role="status">Se încarcă straturile hărții…</p>}
             {error && <p role="alert">{error}</p>}
             {productError && <p role="alert">{productError}</p>}
             <div className="mb-3 grid gap-2 sm:grid-cols-2" aria-label="Straturile hărții">
@@ -188,7 +271,10 @@ function EventMap({ aoi, roadsLayer, emsLayers, imageLayers = [], mapProducts = 
                             <input type="checkbox" checked={visible(item)} onChange={e => {
                                 const checked = e.target.checked;
                                 setChoices(old => ({...old, [item.id]:checked}));
-                            }}/>{item.name}
+                            }}/>
+                            {item.legendStyle && <span aria-hidden="true" className="mt-2 inline-block w-5 shrink-0"
+                                style={{borderTop:`${item.legendStyle.weight}px ${item.legendStyle.dashArray ? "dashed" : "solid"} ${item.legendStyle.color}`}}/>}
+                            {item.name}
                         </label>)}
                     </details>;
                 })}
@@ -222,6 +308,10 @@ function EventMap({ aoi, roadsLayer, emsLayers, imageLayers = [], mapProducts = 
             </div>
 
             <div className="mt-4 grid gap-1.5 text-sm text-muted">
+
+            {!loading && roadAnalysis.length === 0 && (
+                <p>Analiza străzilor nu este disponibilă încă.</p>
+            )}
 
             {roads && (
                 <p>

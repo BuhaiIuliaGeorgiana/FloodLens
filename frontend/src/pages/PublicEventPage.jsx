@@ -1,7 +1,7 @@
 import { layerLabel, periodLabel } from "../utils/sentinelLabels";
 import { ProductFile } from "../components/SentinelMapLayer";
 import FloodEvolution from "../components/FloodEvolution";
-import { latestImageLayers } from "../utils/mapLayers.mjs";
+import { latestImageLayers, latestLayersByType } from "../utils/mapLayers.mjs";
 import ProcessingPanel from "../components/ProcessingPanel";
 import { useAuth } from "../hooks/useAuth";
 import EventPropertyAnalysis from "../components/EventPropertyAnalysis";
@@ -13,6 +13,14 @@ import { Link, useLocation, useParams } from "react-router";
 import { getEventBySlug } from "../services/eventService";
 import EventMap from "../components/EventMap";
 import Icon from "../components/Icon";
+
+const ROAD_ANALYSIS_TYPES = ["road_segments", "road_affected", "road_nodata"];
+const ROAD_NON_MAP_TYPES = [
+    ...ROAD_ANALYSIS_TYPES,
+    "road_report_pdf",
+    "road_report_csv",
+    "road_summary",
+];
 
 function EventPage({ slug, processingError }){
     const { membership } = useCompany();
@@ -73,7 +81,7 @@ function EventPage({ slug, processingError }){
 
     // Pick the map layers once per event, so the map
     // does not download the files again on every render
-    const { roadsLayer, emsLayers, imageLayers } = useMemo(() => {
+    const { roadsLayer, emsLayers, imageLayers, roadAnalysisLayers } = useMemo(() => {
     const available = (event?.event_layers ?? []).filter(
         (layer) => layer.status === "available" && layer.storage_path
     );
@@ -88,16 +96,21 @@ function EventPage({ slug, processingError }){
             .sort((a, b) => new Date(a.acquired_at) - new Date(b.acquired_at)),
 
         imageLayers: latestImageLayers(available.filter(
-            (layer) => layer.kind === "image" && layer.bounds
+            (layer) => layer.kind === "image" && layer.bounds && !ROAD_NON_MAP_TYPES.includes(layer.layer_type)
         )),
+        roadAnalysisLayers: latestLayersByType(
+            available.filter(layer => ROAD_ANALYSIS_TYPES.includes(layer.layer_type)),
+            ROAD_ANALYSIS_TYPES
+        ),
     };
 }, [event, products]);
 
     const mapProducts = useMemo(() => [
-        ...(event?.event_layers ?? []).filter(l => l.kind === "geojson" && l.status === "available" &&
+        ...(event?.event_layers ?? []).filter(l => !ROAD_NON_MAP_TYPES.includes(l.layer_type) && l.kind === "geojson" && l.status === "available" &&
             (["sentinel1","sentinel2"].includes(String(l.source).toLowerCase().replace(/[-_ ]/g,"")) ||
              (l.source === "osm" && l.layer_type === "buildings" && !products.some(p => p.source === "osm" && p.layer_type === "buildings" && p.storage_path))) && l.storage_path),
-        ...products.filter(p => p.storage_path && (p.format === "geojson" || ((p.format === "png" || p.preview_path) && p.bounds)))
+        ...products.filter(p => !ROAD_NON_MAP_TYPES.includes(p.layer_type) && p.storage_path &&
+            (p.format === "geojson" || ((p.format === "png" || p.preview_path) && p.bounds)))
     ], [event, products]);
     if(loading){
         return <p className="loading">Se încarcă evenimentul…</p>;
@@ -171,6 +184,7 @@ function EventPage({ slug, processingError }){
                         aoi={event.aoi_geojson}
                         roadsLayer={roadsLayer}
                         emsLayers={emsLayers}
+                        roadAnalysisLayers={roadAnalysisLayers}
                         mapProducts={mapProducts}
                         imageLayers={imageLayers}
                     />

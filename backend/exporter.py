@@ -50,6 +50,12 @@ ALLOWED_LAYER_TYPES = {
     "buildings",
     "roads",
     "ems_reference",
+    "road_segments",
+    "road_affected",
+    "road_nodata",
+    "road_report_pdf",
+    "road_report_csv",
+    "road_summary",
 }
 
 # Straturile unei observatii Sentinel-1 (cu observation_id) care ajung in event_layers, cu formatul asteptat.
@@ -61,9 +67,25 @@ OBSERVATION_LAYER_FORMATS = {
     "satellite_image": ("png",),
     # Masca brută 0/1/255 a observației, folosită la evoluția inundației; nu se afișează direct.
     "flood_mask": ("geotiff", "tif"),
+    "road_segments": ("geojson",),
+    "road_affected": ("geojson",),
+    "road_nodata": ("geojson",),
+    "road_report_pdf": ("pdf",),
+    "road_report_csv": ("csv",),
+    "road_summary": ("json",),
 }
-OBSERVATION_LAYER_KINDS = {"flood_extent": "geojson", "valid_coverage": "geojson",
-                           "satellite_image": "image", "flood_mask": "raster"}
+OBSERVATION_LAYER_KINDS = {
+    "flood_extent": "geojson",
+    "valid_coverage": "geojson",
+    "satellite_image": "image",
+    "flood_mask": "raster",
+    "road_segments": "geojson",
+    "road_affected": "geojson",
+    "road_nodata": "geojson",
+    "road_report_pdf": "image",
+    "road_report_csv": "image",
+    "road_summary": "geojson",
+}
 
 
 def _observation_layer_type(item: dict) -> str | None:

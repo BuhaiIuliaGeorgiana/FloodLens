@@ -8,6 +8,7 @@ const types = {
     flood_mask_agreement: "Masca de acord VV și VH", landcover_limitations: "Limitări în zone urbane și vegetație",
     true_colour: "Imagine în culori naturale", ndwi: "Indice de apă NDWI", mndwi: "Indice de apă MNDWI",
     exposed_buildings: "Clădiri potențial expuse", exposed_roads: "Drumuri potențial expuse", exposure_summary: "Rezumatul expunerii",
+    road_report_pdf: "Raport străzi (PDF)", road_report_csv: "Raport străzi (CSV)", road_summary: "Sumar analiză străzi",
     roads: "Drumuri", buildings: "Clădiri", ems_reference: "Referință Copernicus EMS",
 };
 export const periodLabel = value => ({before:"Înainte de eveniment",during:"În timpul evenimentului",after:"După eveniment"})[value] ?? value;
