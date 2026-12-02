@@ -1,6 +1,7 @@
 import { layerLabel, periodLabel } from "../utils/sentinelLabels";
 import { ProductFile } from "../components/SentinelMapLayer";
 import FloodEvolution from "../components/FloodEvolution";
+import FloodHistory from "../components/FloodHistory";
 import { latestImageLayers } from "../utils/mapLayers.mjs";
 import ProcessingPanel from "../components/ProcessingPanel";
 import { useAuth } from "../hooks/useAuth";
@@ -159,25 +160,40 @@ function EventPage({ slug, processingError }){
                     </select>
                 </label>}
                 <div role="group" aria-label="Vizualizarea hărții" className="flex flex-wrap gap-2">
-                    {[["layers", "Straturile evenimentului"], ["evolution", "Evoluția inundației"]].map(([value, label]) => (
+                    {[["layers", "Straturile evenimentului"], ["evolution", "Evoluția inundației"], ["history", "Istoricul inundațiilor"]].map(([value, label]) => (
                         <button key={value} type="button" aria-pressed={mapView === value}
                             className={mapView === value ? "btn" : "btn btn-secondary"}
                             onClick={() => setMapView(value)}>{label}</button>
                     ))}
                 </div>
                 {mapView === "layers" ? (
-                    <EventMap key={`layers-${shown?.id ?? event.id}`}
-                        properties={event.visibility === "private" && membership?.company_id === event.company_id && membership?.profile_complete && propertyMarkers?.eventId === event.id ? propertyMarkers.rows : []}
+                    <EventMap
+                        key={`layers-${shown?.id ?? event.id}`}
+                        properties={
+                            event.visibility === "private" &&
+                            membership?.company_id === event.company_id &&
+                            membership?.profile_complete &&
+                            propertyMarkers?.eventId === event.id
+                                ? propertyMarkers.rows
+                                : []
+                        }
                         aoi={event.aoi_geojson}
                         roadsLayer={roadsLayer}
                         emsLayers={emsLayers}
                         mapProducts={mapProducts}
                         imageLayers={imageLayers}
                     />
+                ) : mapView === "evolution" ? (
+                    <FloodEvolution
+                        key={`evolution-${shown?.id ?? event.id}`}
+                        event={event}
+                        canSaveReport={Boolean(
+                            event.visibility === "private" && event.company_id && companyAccess
+                        )}
+                        onReportSaved={() => setReportsVersion((n) => n + 1)}
+                    />
                 ) : (
-                    <FloodEvolution key={`evolution-${shown?.id ?? event.id}`} event={event}
-                    canSaveReport={Boolean(event.visibility === "private" && event.company_id && companyAccess)}
-                    onReportSaved={() => setReportsVersion(n => n + 1)}/>
+                    <FloodHistory key={`history-${shown?.id ?? event.id}`} event={event} />
                 )}
                 {event.visibility === "private" && membership?.company_id === event.company_id && membership?.profile_complete &&
                     <EventPropertyAnalysis event={event} onMarkers={setPropertyMarkers} reportsVersion={reportsVersion}/>}

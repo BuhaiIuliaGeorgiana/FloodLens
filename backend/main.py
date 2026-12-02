@@ -3,8 +3,9 @@ import tempfile
 from pathlib import Path
 from threading import Lock
 from uuid import UUID
-
-from fastapi import BackgroundTasks, FastAPI, Header, HTTPException
+from datetime import date, timedelta
+from .history import get_flood_history
+from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -191,3 +192,33 @@ def retry_event_osm(event_id: UUID, run_id: UUID, background_tasks: BackgroundTa
         if changed:
             background_tasks.add_task(retry_osm, event, run)
         return {"run_id": str(run_id), "status": "processing"}
+
+
+@app.get("/events/{event_id}/history")
+def event_flood_history(
+    event_id: str,
+    years: int = Query(default=3, ge=1, le=10),
+    from_date: str | None = Query(default=None),
+    to_date: str | None = Query(default=None),
+):
+    resp = (
+        supabase.table("flood_events")
+        .select("id, aoi_geojson")
+        .eq("id", event_id)
+        .single()
+        .execute()
+    )
+    event = resp.data
+    if not event or not event.get("aoi_geojson"):
+        raise HTTPException(status_code=404, detail="Event or AOI not found.")
+
+    end_d = date.fromisoformat(to_date) if to_date else date.today()
+    start_d = (
+        date.fromisoformat(from_date)
+        if from_date
+        else end_d - timedelta(days=365 * years)
+    )
+    if start_d > end_d:
+        raise HTTPException(status_code=400, detail="from_date must be before to_date.")
+
+    return get_flood_history(event["aoi_geojson"], start_d, end_d)
