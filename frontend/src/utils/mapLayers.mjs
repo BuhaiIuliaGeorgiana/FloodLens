@@ -14,6 +14,21 @@ export function latestImageLayers(layers) {
         || (a.acquired_at ?? "").localeCompare(b.acquired_at ?? ""));
 }
 
+export function latestLayersByType(layers, types) {
+    return types.map(type => layers
+        .filter(layer => layer.layer_type === type)
+        .reduce((latest, layer) => {
+            const timestamp = candidate => {
+                const acquiredAt = Date.parse(candidate.acquired_at ?? "");
+                if (Number.isFinite(acquiredAt)) return acquiredAt;
+                const createdAt = Date.parse(candidate.run?.created_at ?? "");
+                return Number.isFinite(createdAt) ? createdAt : Number.NEGATIVE_INFINITY;
+            };
+            return !latest || timestamp(layer) > timestamp(latest) ? layer : latest;
+        }, null))
+        .filter(Boolean);
+}
+
 export const layerGroups = {
     flood: ["Inundație", "Extinderea și măștile arată detecțiile potențiale. Acoperirea validă delimitează zona analizată."],
     images: ["Imagini satelitare", "Imagini radar VV/VH și imagini optice în culori naturale."],

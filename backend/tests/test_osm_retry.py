@@ -31,7 +31,21 @@ def test_retry_real_extract_and_exposure(monkeypatch):
     }).encode()
     monkeypatch.setattr(osm_retry, "supabase", db)
     monkeypatch.setattr(osm_retry, "store", lambda p,k,m: p.read_bytes())
+    from backend import exporter
+    inserted, refreshed = [], []
+    monkeypatch.setattr(exporter, "get_existing_layer_keys", lambda _: {
+        ("osm_exposure", exporter._normalize_timestamp("2024-09-10"), "road_segments", "s1", RUN["id"])
+    })
+    monkeypatch.setattr(exporter, "upload_file", lambda path, key, mime: path.read_bytes())
+    monkeypatch.setattr(exporter, "insert_event_layer", inserted.append)
+    monkeypatch.setattr(exporter, "update_observation_layer", refreshed.append)
     osm_retry.retry_osm(EVENT, RUN)
+    assert [row["layer_type"] for row in refreshed] == ["road_segments"]
+    assert {row["layer_type"] for row in inserted} == {
+        "road_affected", "road_nodata", "road_report_csv", "road_report_pdf", "road_summary"
+    }
+    assert all(row["observation_id"] == "s1" and row["run_id"] == RUN["id"]
+               for row in inserted + refreshed)
     payload = db.table.return_value.update.call_args.args[0]
     assert payload["source_status"] == {**RUN["source_status"], "osm":"ready", "exposure":"ready"}
     assert payload["status"] == "partial"

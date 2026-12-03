@@ -4,3 +4,4 @@ pyogrio
 pandas
 mercantile
 pytest
+reportlab

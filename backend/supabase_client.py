@@ -80,3 +80,12 @@ def upload_file(local_path: Path, storage_path: str, content_type: str = "applic
 def insert_event_layer(layer_row: dict) -> None:
     supabase.table("event_layers").insert(layer_row).execute()
 
+
+
+def update_observation_layer(row: dict) -> None:
+    query = supabase.table("event_layers").update({
+        key: row[key] for key in ("storage_path", "bounds", "status", "reason", "kind", "period")
+    })
+    for key in ("event_id", "run_id", "source", "observation_id", "acquired_at", "layer_type"):
+        query = query.eq(key, row[key])
+    query.execute()

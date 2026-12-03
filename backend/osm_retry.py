@@ -5,7 +5,8 @@ from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 from .config import STORAGE_BUCKET
-from .orchestrator import _compute_overall_status, _event_lock
+from .exporter import export_results
+from .orchestrator import _compute_overall_status, _event_lock, road_observation_result
 from .sentinel_products import store
 from .supabase_client import supabase
 from pipelines.osm.fetch_osm import fetch_osm
@@ -40,7 +41,8 @@ def observations(event, run_id, folder):
 def retry_osm(event, run):
     statuses = dict(run["source_status"])
     products = [p for p in (run.get("sentinel_products") or []) if p.get("source") not in {"osm", "osm_exposure"}]
-    prefix = f"{event['id']}/{run['id']}/osm-retry/{uuid4()}"
+    revision = str(uuid4())
+    prefix = f"{event['id']}/{run['id']}/osm-retry/{revision}"
     def publish(path, kind, source, folder, **metadata):
         path = Path(path)
         key = f"{prefix}/{folder}/{path.name}"
@@ -68,6 +70,9 @@ def retry_osm(event, run):
                 for item in result["files"]:
                     publish(item["path"], item["type"], "osm_exposure", dest.name,
                             observation_id=obs["observation_id"], acquired_at=obs["acquired_at"])
+                if obs["source"] == "sentinel1":
+                    roads = road_observation_result(event, obs, osm, dest / "road_analysis")
+                    export_results(event["id"], run["id"], event["slug"], roads, revision=revision)
                 statuses[stage] = "ready"
             message = None
         except Exception as exc:

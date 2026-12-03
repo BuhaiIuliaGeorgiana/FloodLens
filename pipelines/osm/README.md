@@ -10,7 +10,8 @@ event (id, polygon, start date)  ->  run_event_pipeline
    |- process_sentinel1  -> flood GeoJSON
    |- process_sentinel2  -> flood GeoJSON
    |- fetch_osm          -> buildings.geojson, roads.geojson        (this module, once per event)
-   |- calculate_exposure -> exposed_*.geojson, exposure_summary     (this module, once per source)
+   |- calculate_exposure -> exposed_*.geojson, exposure_summary     (this module, once per observation)
+   |- analyze_roads     -> road_*.geojson, road report PDF/CSV/JSON (this module, S1 observations)
 ```
 
 This module only takes inputs and writes files. It does not touch Supabase, Storage, or the processing button; the coordinator calls it.
@@ -19,12 +20,13 @@ This module only takes inputs and writes files. It does not touch Supabase, Stor
 
 ```
 pipelines/osm/
-  __init__.py        exports fetch_osm, calculate_exposure, OsmDataError, make_file
+  __init__.py        exports fetch_osm, calculate_exposure, analyze_roads, OsmDataError, make_file
   config.py          settings only (paths, Microsoft index URL, road classes, thresholds)
   geo_utils.py       OsmDataError, make_file, event polygon parsing, GeoJSON read/write
   sources.py         reads Geofabrik roads and Microsoft building tiles
   fetch_osm.py       fetch_osm(event, output_dir)
   exposure.py        calculate_exposure(event, observation, osm_data, output_dir)
+  roads.py           analyze_roads(event, observation, osm_data, output_dir)
   dev_run.py         local test: Pechea + a fake flood
   dev_run_ems.py     local test: Pechea + a real flood file (e.g. the EMS flood extent)
   requirements.txt

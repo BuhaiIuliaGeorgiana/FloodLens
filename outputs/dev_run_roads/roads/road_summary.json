@@ -1,0 +1,15 @@
+{
+  "event_id": "dev-roads",
+  "observation_id": "dev",
+  "observation_date": null,
+  "source": "sentinel1",
+  "segments_total": 290,
+  "segments_affected": 21,
+  "segments_nodata": 103,
+  "total_m": 154487.0,
+  "valid_m": 132327.9,
+  "affected_m": 701.9,
+  "affected_pct": 0.5,
+  "nodata_m": 22159.5,
+  "note": "Potential exposure at 10 m resolution, not confirmed damage."
+}
