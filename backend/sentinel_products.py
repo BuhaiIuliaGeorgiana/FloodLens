@@ -7,7 +7,10 @@ from .supabase_client import supabase
 BUCKET = "sentinel-products"
 
 
-def candidates(s1, s2, osm=None):
+def candidates(s1, s2, osm=None, depth=None):
+    if depth and depth.get("status") == "ready":
+        path = depth["files"]["water_depth_geotiff"]
+        yield "water_depth", "estimate", None, "water_depth_m", {"local_path": path}
     for obs in s1.get("observations") or []:
         for item in obs.get("layers") or []:
             kind = item["layer_type"]
@@ -63,9 +66,9 @@ def optical_preview(path, kind):
     return png, bounds
 
 
-def publish_products(event_id, run_id, s1, s2, osm=None):
+def publish_products(event_id, run_id, s1, s2, osm=None, depth=None):
     products = []
-    for source, obs_id, acquired, kind, item in candidates(s1, s2, osm):
+    for source, obs_id, acquired, kind, item in candidates(s1, s2, osm, depth):
         path = Path(item["local_path"])
         band = item.get("band")
         folder = f"{event_id}/{run_id}/{source}/{Path(obs_id).name}/{band or 'common'}"

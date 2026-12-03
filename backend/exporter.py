@@ -34,11 +34,13 @@ def _infer_kind(path: Path | None = None, source: str = "") -> str:
         if path.suffix.lower() in (".geojson", ".json"):
             return "geojson"
         return "image"
-    return "image" if source in ("sentinel1", "sentinel2") else "geojson"
+    return "image" if source in ("sentinel1", "sentinel2", "water_depth") else "geojson"
 
 def _default_layer_type(source: str) -> str:
     if source in ("sentinel1", "sentinel2"):
         return "satellite_image"
+    if source == "water_depth":
+        return "water_depth"
     if source == "osm":
         return "buildings"
     return "flood_extent"
@@ -56,6 +58,8 @@ ALLOWED_LAYER_TYPES = {
     "road_report_pdf",
     "road_report_csv",
     "road_summary",
+    "water_depth",    
+    "water_depth_m",
 }
 
 # Straturile unei observatii Sentinel-1 (cu observation_id) care ajung in event_layers, cu formatul asteptat.
@@ -124,6 +128,8 @@ def _normalize_layer_type(raw_type: str | None, source: str, kind: str) -> str:
     raw = (raw_type or "").lower()
     if raw in ALLOWED_LAYER_TYPES:
         return raw
+    if "depth" in raw or source == "water_depth":
+        return "water_depth"
     if "building" in raw:
         return "buildings"
     if "road" in raw:
@@ -152,9 +158,10 @@ def _tif_to_png(tif_path: Path, layer_type: str) -> tuple[Path, list[float]]:
     png_path = tif_path.with_suffix(".png")
     target_crs = "EPSG:3857"
     is_mndwi = "mndwi" in tif_path.stem.lower()
+    is_depth = "depth" in tif_path.stem.lower() or layer_type in ("water_depth", "water_depth_m")
 
     with rasterio.open(tif_path) as src:
-        band_count = 3 if (layer_type != "flood_extent" and not is_mndwi and src.count >= 3) else 1
+        band_count = 3 if (layer_type != "flood_extent" and not is_mndwi and not is_depth and src.count >= 3) else 1
         src_dtype = src.dtypes[0]
         transform, width, height = calculate_default_transform(
             src.crs,
@@ -200,6 +207,16 @@ def _tif_to_png(tif_path: Path, layer_type: str) -> tuple[Path, list[float]]:
         scaled[valid] = np.clip((projected[0][valid] - (-0.5)) / (0.5 - (-0.5)), 0.0, 1.0)
         rgba = MNDWI_COLORMAP(scaled, bytes=True)
         rgba[~valid, 3] = 0
+    elif is_depth:
+        rgba = np.zeros((height, width, 4), dtype=np.uint8)
+        depth_vals = projected[0]
+        depth_mask = valid & (depth_vals > 0)
+        scaled_depth = np.clip(depth_vals[depth_mask] / 3.0, 0.0, 1.0)
+        
+        rgba[depth_mask, 0] = ((1 - scaled_depth) * 100).astype(np.uint8)
+        rgba[depth_mask, 1] = ((1 - scaled_depth) * 200).astype(np.uint8)
+        rgba[depth_mask, 2] = 255
+        rgba[depth_mask, 3] = 200
     else:
         rgba = np.zeros((height, width, 4), dtype=np.uint8)
         if band_count >= 3:
@@ -220,6 +237,7 @@ def _tif_to_png(tif_path: Path, layer_type: str) -> tuple[Path, list[float]]:
             rgba[:, :, 1] = gray
             rgba[:, :, 2] = gray
         rgba[:, :, 3] = np.where(valid, 255, 0).astype(np.uint8)
+
     Image.fromarray(rgba, mode="RGBA").save(png_path)
     return png_path, bounds
 
@@ -240,7 +258,7 @@ def export_results(
 
     if not observations and result.get("status") in ("waiting_for_data", "failed"):
         default_type = _default_layer_type(source)
-        key = (source, None, default_type, None, None)
+        key = (source, None, default_type, None, run_id if source == "water_depth" else None)
         if key not in existing:
             insert_event_layer({
                 "event_id": event_id,
@@ -250,7 +268,9 @@ def export_results(
                 "layer_type": default_type,
                 "kind": _infer_kind(source=source),
                 "status": "unavailable",
-                "reason": result.get("reason") or "No usable data available yet.",
+                "reason": result.get("reason") or (
+                    result.get("message") if source == "water_depth" else None
+                ) or "No usable data available yet.",
                 "storage_path": None,
                 "acquired_at": None,
                 "bounds": None,
@@ -288,7 +308,15 @@ def export_results(
                 raw_layer_type = item.get("layer_type") or item.get("type") or local_path.stem
                 layer_type = _normalize_layer_type(raw_layer_type, source, kind)
                 storage_folder = f"{slug}/{source}/{date_folder}"
-            key = (source, _normalize_timestamp(acquired_at), layer_type, observation_id, run_id if observation_id else None)
+                if source == "water_depth":
+                    storage_folder += f"/{run_id}"
+            key = (
+                source,
+                _normalize_timestamp(acquired_at),
+                layer_type,
+                observation_id,
+                run_id if observation_id or source == "water_depth" else None,
+            )
 
             if revision and observation_id:
                 storage_folder += f"/{_safe_segment(revision)}"

@@ -75,6 +75,8 @@ def test_process_sentinel2_e2e_bbox(pechea_event_config, tmp_path, ee_initialize
     assert os.path.exists(summary_path)
 
     if result["status"] == "SUCCESS":
+        assert result["ee_objects"]["flood_mask"] is not None
+
         # 2. Check File Map Completeness
         files = result["files"]
         expected_keys = [
@@ -200,3 +202,4 @@ def test_summary_json_integrity(pechea_event_config, tmp_path, ee_initialized):
     assert file_summary["status"] == result["status"]
     assert file_summary["event_id"] == result["event_id"]
     assert file_summary["message"] == result["message"]
+    assert "ee_objects" not in file_summary

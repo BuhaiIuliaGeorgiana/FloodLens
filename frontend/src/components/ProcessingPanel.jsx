@@ -24,6 +24,7 @@ const STATUS_LABELS = {
 const SOURCE_LABELS = {
     sentinel1: "Sentinel-1",
     sentinel2: "Sentinel-2",
+    water_depth: "Water depth estimate",
     osm: "OpenStreetMap exposure",
 };
 
