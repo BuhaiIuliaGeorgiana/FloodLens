@@ -42,3 +42,8 @@ test('indices, ESA reference and OSM exposure are grouped by their data', async 
     assert.equal(mapLayerGroup({source:'water_depth',layer_type:'water_depth'}), 'depth');
     assert.equal(layerLabel({source:'water_depth',layer_type:'water_depth'}), 'Adâncimea apei (m)');
 });
+
+test('depth label shows the mask satellite and the UTC acquisition down to the second', () => {
+    assert.equal(layerLabel({source:'water_depth', layer_type:'water_depth', mask_source:'sentinel2',
+        acquired_at:'2024-09-16T12:17:44+03:00'}), 'Adâncimea apei (m) · Sentinel-2 · 2024-09-16 09:17:44 UTC');
+});

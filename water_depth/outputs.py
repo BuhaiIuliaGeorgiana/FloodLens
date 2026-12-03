@@ -7,7 +7,7 @@ import requests
 from sentinel1.earth_engine import NODATA, download_stack
 
 
-def export_depth_geotiff(depth_image, aoi, filepath, scale=10, crs="EPSG:4326", *, grid=None):
+def export_depth_geotiff(depth_image, aoi, filepath, scale=10, crs="EPSG:4326", *, grid=None, tags=None):
     """Write float32 metres atomically. Return False when there are no positive estimates."""
     path = Path(filepath)
     temporary = path.with_suffix(".tmp.tif")
@@ -24,6 +24,8 @@ def export_depth_geotiff(depth_image, aoi, filepath, scale=10, crs="EPSG:4326", 
                                crs=grid["crs"], nodata=NODATA, compress="deflate") as dst:
                 dst.write(values, 1)
                 dst.set_band_unit(1, "m")
+                if tags:
+                    dst.update_tags(**tags)
         else:
             # Standalone callers can specify their own resolution and CRS.
             url = image.getDownloadURL(dict(region=aoi, scale=scale, crs=crs, format="GEO_TIFF"))
@@ -35,6 +37,8 @@ def export_depth_geotiff(depth_image, aoi, filepath, scale=10, crs="EPSG:4326", 
             with rasterio.open(temporary, "r+") as dst:
                 dst.nodata = NODATA
                 dst.set_band_unit(1, "m")
+                if tags:
+                    dst.update_tags(**tags)
                 if not any((dst.read(1, window=window, masked=True) > 0.01).any()
                            for _, window in dst.block_windows(1)):
                     return False

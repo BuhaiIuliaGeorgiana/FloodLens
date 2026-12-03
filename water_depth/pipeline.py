@@ -20,6 +20,9 @@ def process_water_depth(event, flood_mask_ee_image, output_dir):
         "legend": {"unit": "meters", "color_stops": [
             {"depth_m": 0, "color": "#64c8ff"}, {"depth_m": 3, "color": "#0000ff"}]},
     }
+    provenance = {key: value for key, value in (event.get("mask_observation") or {}).items()
+                  if key in {"mask_source", "observation_id", "acquired_at"} and value}
+    result["mask_observation"] = provenance
     if flood_mask_ee_image is None:
         result["message"] = "Nu există o mască Sentinel de inundație disponibilă."
     else:
@@ -48,7 +51,7 @@ def process_water_depth(event, flood_mask_ee_image, output_dir):
         surface = estimate_continuous_wsl(mask, dem, aoi, scale=scale)
         depth = calculate_fine_water_depth(surface, dem, mask)
         path = folder / "water_depth_m.tif"
-        if export_depth_geotiff(depth.clip(aoi), aoi, path, scale, crs, grid=grid):
+        if export_depth_geotiff(depth.clip(aoi), aoi, path, scale, crs, grid=grid, tags=provenance):
             result.update(status="SUCCESS", files={"water_depth_geotiff": str(path)})
         else:
             result["message"] = "Masca și modelul de elevație nu au produs estimări valide peste 1 cm."
