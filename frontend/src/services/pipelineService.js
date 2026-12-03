@@ -98,3 +98,33 @@ export async function compareObservations(eventId, firstLayerId, secondLayerId){
 
     return response.json();
 }
+
+
+// Fetch historical flood events intersecting the event's AOI from GDACS.
+export async function getFloodHistory(eventId, years = 3) {
+    if (!isPipelineConfigured) {
+        throw new Error("Serviciul de procesare nu este configurat.");
+    }
+
+    const params = new URLSearchParams({ years: String(years) });
+    let response;
+    try {
+        response = await fetch(
+            `${PIPELINE_URL.replace(/\/+$/, "")}/events/${eventId}/history?${params}`,
+            { signal: AbortSignal.timeout(30000) }
+        );
+    } catch {
+        throw new Error("Nu am putut încărca istoricul inundațiilor. Încearcă din nou.");
+    }
+
+    if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        throw new Error(
+            typeof body?.detail === "string"
+                ? body.detail
+                : `Serviciul a răspuns cu eroarea ${response.status}.`
+        );
+    }
+
+    return response.json();
+}
