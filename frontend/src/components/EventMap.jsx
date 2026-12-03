@@ -181,6 +181,7 @@ function EventMap({ aoi, roadsLayer, emsLayers, roadAnalysisLayers = [], imageLa
         const [w,s,e,n] = layer.bounds;
         const { data } = supabase.storage.from("public-demo-layers").getPublicUrl(layer.storage_path);
         items.push({id:"image:"+layer.id, group:mapLayerGroup(layer), name:layerLabel(layer),
+            depthLegend:["water_depth","water_depth_m"].includes(layer.layer_type),
             view:<ImageOverlay url={data.publicUrl} bounds={[[s,w],[n,e]]} opacity={0.8} zIndex={1} attribution="Copernicus Sentinel data"/>});
     }
     for (const product of mapProducts) {
@@ -249,10 +250,15 @@ function EventMap({ aoi, roadsLayer, emsLayers, roadAnalysisLayers = [], imageLa
             <div className="mb-3 grid gap-2 sm:grid-cols-2" aria-label="Straturile hărții">
                 {Object.entries(layerGroups).map(([group,[title,legend]]) => {
                     const rows = items.filter(item => item.group === group);
-                    if (!rows.length) return null;
+                    if (!rows.length && group !== "depth") return null;
                     return <details key={group} className="rounded-lg border border-line p-2">
-                        <summary className="cursor-pointer font-semibold">{title} ({rows.filter(visible).length}/{rows.length})</summary>
+                        <summary className="cursor-pointer font-semibold">{title}
+                            {rows.length > 0 && ` (${rows.filter(visible).length}/${rows.length})`}
+                        </summary>
                         <p className="my-2 text-sm text-muted">{legend}</p>
+                        {rows.length === 0 && <p className="my-2 text-sm text-muted">
+                            Nu există un strat de adâncime publicat pentru această rulare.
+                        </p>}
                         {rows.map(item => <label key={item.id} className="flex items-start gap-2 py-1 text-sm">
                             <input type="checkbox" checked={visible(item)} onChange={e => {
                                 const checked = e.target.checked;
@@ -261,6 +267,12 @@ function EventMap({ aoi, roadsLayer, emsLayers, roadAnalysisLayers = [], imageLa
                             {item.legendStyle && <span aria-hidden="true" className="mt-2 inline-block w-5 shrink-0"
                                 style={{borderTop:`${item.legendStyle.weight}px ${item.legendStyle.dashArray ? "dashed" : "solid"} ${item.legendStyle.color}`}}/>}
                             {item.name}
+                            {item.depthLegend && <span className="ml-auto flex shrink-0 items-center gap-1.5 text-xs text-muted">
+                                <span>0 m</span>
+                                <span aria-hidden="true" className="inline-block h-2 w-14 rounded"
+                                    style={{background:"linear-gradient(to right, #64c8ff, #3264ff, #0000ff)"}}/>
+                                <span>≥3 m</span>
+                            </span>}
                         </label>)}
                     </details>;
                 })}

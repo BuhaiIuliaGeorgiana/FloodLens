@@ -16,6 +16,7 @@ from sentinel1.pipeline import process_sentinel1
 from pipelines.osm.fetch_osm import fetch_osm
 from pipelines.osm.exposure import calculate_exposure
 from pipelines.osm import analyze_roads
+from water_depth import process_water_depth
 
 _s2_module = importlib.import_module("sentinel2.pipeline")
 process_sentinel2 = _s2_module.process_sentinel2
@@ -57,7 +58,7 @@ def build_pipeline_event(db_event: dict) -> dict:
             "resolution": 10,
             "origin": [0, 0],
         },
-        # Sentinel-2 keys
+        # Sentinel-2 & Water Depth keys
         "project_id": os.getenv("EE_PROJECT"),
         "before_start": baseline_start.strftime("%Y-%m-%d"),
         "before_end": event_start.strftime("%Y-%m-%d"),
@@ -215,12 +216,85 @@ def _run_exposure(event: dict, observations: list[dict], osm_result: dict, out_d
     return exposure_results
 
 
+def _s1_flood_mask(s1_res: dict, event: dict):
+    import ee
+    import json
+    from shapely.geometry import mapping, shape
+    from shapely.ops import unary_union
+
+    for observation in reversed(s1_res.get("observations") or []):
+        for layer in observation.get("layers") or []:
+            if layer.get("layer_type") != "flood_extent":
+                continue
+            path = layer.get("path") or layer.get("local_path")
+            if not _is_file(path):
+                continue
+            with open(path, encoding="utf-8") as source:
+                geojson = json.load(source)
+            geometries = [
+                shape(feature["geometry"])
+                for feature in geojson.get("features") or []
+                if isinstance(feature, dict) and isinstance(feature.get("geometry"), dict)
+            ]
+            if geometries:
+                geometry = mapping(unary_union(geometries))
+                features = [ee.Feature(ee.Geometry(geometry))]
+                return (ee.Image.constant(0).toByte()
+                        .paint(ee.FeatureCollection(features), 1)
+                        .reproject(crs=_utm_crs_from_aoi(event["aoi"]), scale=event.get("scale", 10)))
+    return None
+
+
+def _run_water_depth_step(event: dict, s1_res: dict, s2_res: dict, out_dir: str, source_status: dict, run_id: str) -> dict:
+    """
+    Execută calculul experimental al adâncimii apei folosind masca apei 
+    (obținută din Sentinel-1 sau Sentinel-2) și Copernicus DEM (GLO-30).
+    """
+    _set_source_status(run_id, source_status, "water_depth", "processing")
+    
+    # Prioritizăm masca de inundație disponibilă (S2 mai întâi, fallback S1)
+    flood_mask_ee = None
+    s2_mask = s2_res.get("ee_objects", {}).get("flood_mask") if isinstance(s2_res, dict) else None
+    s1_mask = s1_res.get("ee_objects", {}).get("flood_mask") if isinstance(s1_res, dict) else None
+    if s2_mask is not None:
+        flood_mask_ee = s2_mask
+    elif s1_mask is not None:
+        flood_mask_ee = s1_mask
+    elif isinstance(s1_res, dict):
+        flood_mask_ee = _s1_flood_mask(s1_res, event)
+        
+    depth_dir = os.path.join(out_dir, "depth")
+    
+    try:
+        depth_res = process_water_depth(event, flood_mask_ee, depth_dir)
+        raw_status = depth_res.get("status", "failed")
+        normalized = "ready" if raw_status == "SUCCESS" else ("waiting_for_data" if raw_status == "NO_DATA" else "failed")
+        depth_res["status"] = normalized
+        depth_res["source"] = "water_depth"
+        _set_source_status(run_id, source_status, "water_depth", normalized)
+        return depth_res
+    except Exception as error:
+        print(f"[water_depth FAILED] run={run_id}: {error}", flush=True)
+        depth_res = {
+            "event_id": event["event_id"],
+            "source": "water_depth",
+            "status": "failed",
+            "reason": str(error),
+            "is_experimental": True,
+            "files": {}
+        }
+        _set_source_status(run_id, source_status, "water_depth", "failed")
+        return depth_res
+
+
 _event_lock = Lock()
+
 
 def run_event_pipeline(event_id: str, run_id: str) -> None:
     # Render uses one Uvicorn process. Keep later events queued until memory is free.
     with _event_lock:
         _process_event(event_id, run_id)
+
 
 def _process_event(event_id: str, run_id: str) -> None:
     update_pipeline_run(run_id, status="processing")
@@ -258,7 +332,7 @@ def _process_event(event_id: str, run_id: str) -> None:
             "earth_engine_initialized": ee_error is None,
         }
         
-        # Sursele sunt independente; așteptăm doar cea mai lentă, nu suma lor.
+        
         jobs = {}
         if ee_error is None:
             jobs.update(sentinel1=(process_sentinel1, event), sentinel2=(process_sentinel2, s2_event))
@@ -274,11 +348,15 @@ def _process_event(event_id: str, run_id: str) -> None:
             results.get(source) or {"source": source, "status": "failed", "reason": ee_error, "observations": []}
             for source in ("sentinel1", "sentinel2")
         )
-        # Ambele surse s-au încheiat aici; salvăm detaliile lor o singură dată.
+      
         save_sentinel_details(run_id, s1_result, s2_result)
         osm_result = results["osm"]
 
-
+        depth_result = None
+        if ee_error is None:
+            depth_result = _run_water_depth_step(s2_event, s1_result, s2_result, out_dir, source_status, run_id)
+        else:
+            source_status["water_depth"] = "failed"
 
         all_observations = [
             {**observation, "source": source}
@@ -286,7 +364,9 @@ def _process_event(event_id: str, run_id: str) -> None:
             for observation in (result.get("observations") or [])
         ]
         exposure_results = _run_exposure(event, all_observations, osm_result, out_dir, source_status, run_id)
-        for res in [s1_result, s2_result, osm_result, *exposure_results]:
+        
+        # Exportare rezultate finale 
+        for res in [s1_result, s2_result, osm_result, depth_result, *exposure_results]:
             if res:
                 saved = export_results(
                     event_id,
@@ -296,6 +376,7 @@ def _process_event(event_id: str, run_id: str) -> None:
                     default_bounds=aoi_bounds,
                 )
                 print(f"[EXPORT] run={run_id} source={res.get('source')} saved={saved}", flush=True)
+        
         publish_products(event_id, run_id, s1_result, s2_result, osm_result)
         final_status = _compute_overall_status(source_status)
         update_pipeline_run(run_id, status=final_status, source_status=source_status)

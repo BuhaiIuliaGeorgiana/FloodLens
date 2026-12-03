@@ -64,7 +64,8 @@ def get_existing_layer_keys(event_id: str) -> set[tuple[str, str | None, str, st
         .execute()
     )
     return {
-        (row["source"], _normalize_timestamp(row.get("acquired_at")), row["layer_type"], row.get("observation_id"), row.get("run_id") if row.get("observation_id") else None)
+        (row["source"], _normalize_timestamp(row.get("acquired_at")), row["layer_type"], row.get("observation_id"),
+         row.get("run_id") if row.get("observation_id") or row["source"] == "water_depth" else None)
         for row in (res.data or [])
     }
 

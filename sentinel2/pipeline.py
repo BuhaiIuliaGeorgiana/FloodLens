@@ -155,8 +155,9 @@ def process_sentinel2(event: Dict[str, Any], output_dir: str) -> Dict[str, Any]:
         },
         "metadata": metadata
     }
+    result_payload["ee_objects"] = {"flood_mask": flood_mask}
 
     with open(summary_path, "w", encoding="utf-8") as f:
-        json.dump(result_payload, f, indent=2)
+        json.dump({key: value for key, value in result_payload.items() if key != "ee_objects"}, f, indent=2)
 
     return result_payload
