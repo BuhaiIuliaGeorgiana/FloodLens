@@ -1,26 +1,17 @@
+import os
+
 import ee
-from typing import Optional
+import google.auth
 
-def init_earth_engine(project_id: Optional[str] = None) -> None:
-    try:
-        if project_id:
-            ee.Initialize(project=project_id)
-        else:
-            ee.Initialize()
-    except Exception:
-        ee.Authenticate()
-        if project_id:
-            ee.Initialize(project=project_id)
-        else:
-            ee.Initialize()
 
-def get_copernicus_dem(aoi: ee.Geometry) -> ee.Image:
-    """
-    Retrieves the Copernicus DEM GLO-30 (Digital Elevation Model) for the AOI.
-    """
-    dem = ee.ImageCollection("COPERNICUS/DEM/GLO30") \
-            .filterBounds(aoi) \
-            .select("DEM") \
-            .mosaic() \
-            .clip(aoi)
-    return dem
+def init_earth_engine(project_id=None):
+    """Use the same application credentials as the Render backend."""
+    credentials, default_project = google.auth.default(
+        scopes=["https://www.googleapis.com/auth/earthengine"]
+    )
+    ee.Initialize(credentials=credentials, project=project_id or os.getenv("EE_PROJECT") or default_project)
+
+
+def get_copernicus_dem(aoi):
+    tiles = ee.ImageCollection("COPERNICUS/DEM/GLO30").filterBounds(aoi).select("DEM")
+    return tiles.mosaic().setDefaultProjection(tiles.first().projection()).clip(aoi)

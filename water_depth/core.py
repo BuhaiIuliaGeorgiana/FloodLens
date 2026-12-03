@@ -18,10 +18,11 @@ def estimate_continuous_wsl(flood_mask: ee.Image, dem: ee.Image, aoi: ee.Geometr
     # Uses 50th percentile (median) to ignore high DSM outliers in urban areas
     smooth_wsl = boundary_dem.reduceNeighborhood(
         reducer=ee.Reducer.median(),
-        kernel=ee.Kernel.circle(radius=100, units="meters")
+        kernel=ee.Kernel.circle(radius=100, units="meters"),
+        skipMasked=False
     )
     
-    # Fallback to local flood zone mean elevation for interior open water pixels
+    # Fallback to local flood zone lower-quartile elevation for interior open water pixels
     interior_fallback = dem.updateMask(flood_bin).reduceNeighborhood(
         reducer=ee.Reducer.percentile([25]), # conservative lower quartile
         kernel=ee.Kernel.circle(radius=200, units="meters")

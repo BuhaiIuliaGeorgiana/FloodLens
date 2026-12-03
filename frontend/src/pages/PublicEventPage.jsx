@@ -43,7 +43,8 @@ function EventPage({ slug, processingError }){
     const products = useMemo(() => (shown?.sentinel_products ?? []).map(p => ({...p, privateProduct:true})), [shown]);
     const event = useMemo(() => !shown ? loadedEvent : {...loadedEvent,
         event_layers: loadedEvent.event_layers.filter(l => !l.run_id || l.run_id === shown.id ||
-            (!l.acquired_at && !l.observation_id && l.status === "available"))}, [loadedEvent, shown]);
+            (!["water_depth", "water_depth_m"].includes(l.layer_type) &&
+             !l.acquired_at && !l.observation_id && l.status === "available"))}, [loadedEvent, shown]);
 
     useEffect(() => {
         let ignore = false;

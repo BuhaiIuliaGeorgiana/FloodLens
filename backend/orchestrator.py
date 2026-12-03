@@ -23,8 +23,8 @@ process_sentinel2 = _s2_module.process_sentinel2
 
 
 def _utm_crs_from_aoi(aoi: dict) -> str:
-    coords = aoi["coordinates"][0][0]  # [lon, lat]
-    lon, lat = coords[0], coords[1]
+    center = shape(aoi).centroid
+    lon, lat = center.x, center.y
     zone = int((lon + 180) // 6) + 1
     prefix = 326 if lat >= 0 else 327
     return f"EPSG:{prefix}{zone:02d}"
@@ -224,7 +224,7 @@ def _s1_flood_mask(s1_res: dict, event: dict):
 
     for observation in reversed(s1_res.get("observations") or []):
         for layer in observation.get("layers") or []:
-            if layer.get("layer_type") != "flood_extent":
+            if layer.get("layer_type") != "flood_extent" or not layer.get("primary", True):
                 continue
             path = layer.get("path") or layer.get("local_path")
             if not _is_file(path):
@@ -252,20 +252,20 @@ def _run_water_depth_step(event: dict, s1_res: dict, s2_res: dict, out_dir: str,
     """
     _set_source_status(run_id, source_status, "water_depth", "processing")
     
-    # Prioritizăm masca de inundație disponibilă (S2 mai întâi, fallback S1)
-    flood_mask_ee = None
-    s2_mask = s2_res.get("ee_objects", {}).get("flood_mask") if isinstance(s2_res, dict) else None
-    s1_mask = s1_res.get("ee_objects", {}).get("flood_mask") if isinstance(s1_res, dict) else None
-    if s2_mask is not None:
-        flood_mask_ee = s2_mask
-    elif s1_mask is not None:
-        flood_mask_ee = s1_mask
-    elif isinstance(s1_res, dict):
-        flood_mask_ee = _s1_flood_mask(s1_res, event)
-        
-    depth_dir = os.path.join(out_dir, "depth")
-    
     try:
+        # Prioritizăm masca de inundație disponibilă (S2 mai întâi, fallback S1)
+        flood_mask_ee = None
+        s2_mask = s2_res.get("ee_objects", {}).get("flood_mask") if isinstance(s2_res, dict) else None
+        s1_mask = s1_res.get("ee_objects", {}).get("flood_mask") if isinstance(s1_res, dict) else None
+        if s2_mask is not None:
+            flood_mask_ee = s2_mask
+        elif s1_mask is not None:
+            flood_mask_ee = s1_mask
+        elif isinstance(s1_res, dict):
+            flood_mask_ee = _s1_flood_mask(s1_res, event)
+
+        depth_dir = os.path.join(out_dir, "depth")
+
         depth_res = process_water_depth(event, flood_mask_ee, depth_dir)
         raw_status = depth_res.get("status", "failed")
         normalized = "ready" if raw_status == "SUCCESS" else ("waiting_for_data" if raw_status == "NO_DATA" else "failed")
@@ -368,16 +368,23 @@ def _process_event(event_id: str, run_id: str) -> None:
         # Exportare rezultate finale 
         for res in [s1_result, s2_result, osm_result, depth_result, *exposure_results]:
             if res:
-                saved = export_results(
-                    event_id,
-                    run_id,
-                    event["slug"],
-                    res,
-                    default_bounds=aoi_bounds,
-                )
+                try:
+                    saved = export_results(
+                        event_id,
+                        run_id,
+                        event["slug"],
+                        res,
+                        default_bounds=aoi_bounds,
+                    )
+                except Exception as error:
+                    if res is not depth_result:
+                        raise
+                    source_status["water_depth"] = "failed"
+                    print(f"[water_depth export FAILED] run={run_id}: {error}", flush=True)
+                    continue
                 print(f"[EXPORT] run={run_id} source={res.get('source')} saved={saved}", flush=True)
         
-        publish_products(event_id, run_id, s1_result, s2_result, osm_result)
+        publish_products(event_id, run_id, s1_result, s2_result, osm_result, depth_result)
         final_status = _compute_overall_status(source_status)
         update_pipeline_run(run_id, status=final_status, source_status=source_status)
 

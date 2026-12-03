@@ -308,6 +308,8 @@ def export_results(
                 raw_layer_type = item.get("layer_type") or item.get("type") or local_path.stem
                 layer_type = _normalize_layer_type(raw_layer_type, source, kind)
                 storage_folder = f"{slug}/{source}/{date_folder}"
+                if source == "water_depth":
+                    storage_folder += f"/{run_id}"
             key = (
                 source,
                 _normalize_timestamp(acquired_at),
