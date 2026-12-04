@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {latestImageLayers, latestLayersByType} from '../src/utils/mapLayers.mjs';
+import {layerLabel} from '../src/utils/sentinelLabels.js';
 
 const radar = (run, created_at) => ({id: `${run}-vv`, source: 'sentinel1', layer_type: 'satellite_image', period: 'during',
  observation_id: 's1_A_1', acquired_at: '2024-09-14T04:21:50+00:00', storage_path: `e/sentinel1/2024-09-14/s1_A_1/${run}/radar_vv.png`,
@@ -38,4 +39,11 @@ test('indices, ESA reference and OSM exposure are grouped by their data', async 
     assert.equal(mapLayerGroup({source:'osm_exposure',layer_type:'exposed_buildings'}), 'infrastructure');
     assert.equal(mapLayerGroup({layer_type:'ems_reference'}), 'reference');
     assert.equal(mapLayerGroup({layer_type:'valid_coverage'}), 'flood');
+    assert.equal(mapLayerGroup({source:'water_depth',layer_type:'water_depth'}), 'depth');
+    assert.equal(layerLabel({source:'water_depth',layer_type:'water_depth'}), 'Adâncimea apei (m)');
+});
+
+test('depth label shows the mask satellite and the UTC acquisition down to the second', () => {
+    assert.equal(layerLabel({source:'water_depth', layer_type:'water_depth', mask_source:'sentinel2',
+        acquired_at:'2024-09-16T12:17:44+03:00'}), 'Adâncimea apei (m) · Sentinel-2 · 2024-09-16 09:17:44 UTC');
 });

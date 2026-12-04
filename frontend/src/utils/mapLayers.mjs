@@ -31,6 +31,7 @@ export function latestLayersByType(layers, types) {
 
 export const layerGroups = {
     flood: ["Inundație", "Extinderea și măștile arată detecțiile potențiale. Acoperirea validă delimitează zona analizată."],
+    depth: ["Adâncimea apei", "Estimare experimentală în metri; culorile sunt saturate la 3 m."],
     images: ["Imagini satelitare", "Imagini radar VV/VH și imagini optice în culori naturale."],
     indices: ["Indici de apă", "În previzualizările NDWI și MNDWI, valorile cresc de la brun spre albastru."],
     infrastructure: ["Infrastructură", "Drumuri și clădiri cartografiate. Straturile de expunere arată intersecția cu zona potențial inundată."],
@@ -39,6 +40,7 @@ export const layerGroups = {
 
 export function mapLayerGroup(layer) {
     if (["osm", "osm_exposure"].includes(layer.source)) return "infrastructure";
+    if (["water_depth", "water_depth_m"].includes(layer.layer_type)) return "depth";
     if (layer.layer_type === "ems_reference") return "reference";
     const file = (layer.storage_path || "").split("/").pop();
     if (["ndwi","mndwi"].includes(layer.layer_type) || /(?:^|_)(?:m?ndwi)(?:_|\.)/i.test(file)) return "indices";

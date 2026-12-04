@@ -7,7 +7,12 @@ from .supabase_client import supabase
 BUCKET = "sentinel-products"
 
 
-def candidates(s1, s2, osm=None):
+def candidates(s1, s2, osm=None, depth=None):
+    if depth and depth.get("status") == "ready":
+        path = depth["files"]["water_depth_geotiff"]
+        obs = depth.get("mask_observation") or {}
+        yield "water_depth", obs.get("observation_id"), obs.get("acquired_at"), "water_depth_m", {
+            "local_path": path, "mask_source": obs.get("mask_source")}
     for obs in s1.get("observations") or []:
         for item in obs.get("layers") or []:
             kind = item["layer_type"]
@@ -39,11 +44,11 @@ def optical_preview(path, kind):
     from rasterio.warp import transform_bounds
 
     with rasterio.open(path) as src, WarpedVRT(src, crs="EPSG:3857", add_alpha=True, warp_mem_limit=8) as vrt:
-        factor = min(1, 768 / max(vrt.width, vrt.height))
+        factor = min(1, (1600 if kind == "true_colour" else 768) / max(vrt.width, vrt.height))
         w, h = max(1, round(vrt.width * factor)), max(1, round(vrt.height * factor))
         count = 3 if kind == "true_colour" else 1
         data = vrt.read(list(range(1, count + 1)), out_shape=(count, h, w), out_dtype="float32",
-                        resampling=Resampling.nearest)
+                        resampling=Resampling.bilinear if kind == "true_colour" else Resampling.nearest)
         valid = (vrt.read(vrt.count, out_shape=(h, w)) > 0) & np.isfinite(data).all(axis=0)
         rgba = np.zeros((h, w, 4), dtype="uint8")
         if valid.any():
@@ -56,22 +61,24 @@ def optical_preview(path, kind):
             else:
                 valid &= data[0] == 1
                 rgba[valid, :3] = (30, 115, 215) if kind == "flood_mask" else (50, 165, 105)
-            rgba[valid, 3] = 220
+            rgba[valid, 3] = 255 if kind == "true_colour" else 220
         bounds = list(transform_bounds(vrt.crs, "EPSG:4326", *vrt.bounds))
     png = path.with_name(path.stem + "_map.png")
     Image.fromarray(rgba).save(png)
     return png, bounds
 
 
-def publish_products(event_id, run_id, s1, s2, osm=None):
+def publish_products(event_id, run_id, s1, s2, osm=None, depth=None):
     products = []
-    for source, obs_id, acquired, kind, item in candidates(s1, s2, osm):
+    for source, obs_id, acquired, kind, item in candidates(s1, s2, osm, depth):
         path = Path(item["local_path"])
         band = item.get("band")
-        folder = f"{event_id}/{run_id}/{source}/{Path(obs_id).name}/{band or 'common'}"
+        folder = f"{event_id}/{run_id}/{source}/{Path(obs_id or 'estimate').name}/{band or 'common'}"
         key = f"{folder}/{path.name}"
         product = {"source": source, "observation_id": obs_id, "acquired_at": acquired, "layer_type": kind,
                    "band": band, "attribution": item.get("attribution"), "bounds": item.get("bounds"), "format": path.suffix.lower()[1:]}
+        if item.get("mask_source"):
+            product["mask_source"] = item["mask_source"]
         try:
             mime = {".png":"image/png", ".geojson":"application/geo+json", ".tif":"image/tiff"}[path.suffix.lower()]
             store(path, key, mime)

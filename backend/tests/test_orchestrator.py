@@ -27,6 +27,7 @@ def test_sources_run_concurrently_and_statuses_are_kept(monkeypatch, tmp_path):
     monkeypatch.setattr(orchestrator, "process_sentinel1", source("sentinel1", "partial"))
     monkeypatch.setattr(orchestrator, "process_sentinel2", source("sentinel2", "SUCCESS"))
     monkeypatch.setattr(orchestrator, "fetch_osm", source("osm", "failed"))
+    monkeypatch.setattr(orchestrator, "process_water_depth", lambda *args: {"status": "NO_DATA", "files": {}})
     monkeypatch.setattr(orchestrator, "get_event", lambda event_id: EVENT)
     monkeypatch.setattr(orchestrator, "export_results", lambda *args, **kwargs: 0)
     monkeypatch.setattr(orchestrator, "publish_products", lambda *args, **kwargs: None)
@@ -43,7 +44,12 @@ def test_sources_run_concurrently_and_statuses_are_kept(monkeypatch, tmp_path):
     orchestrator.run_event_pipeline("e1", "r1")
 
     final = updates[-1]
-    assert final["source_status"] == {"sentinel1": "partial", "sentinel2": "ready", "osm": "failed"}
+    assert final["source_status"] == {
+        "sentinel1": "partial",
+        "sentinel2": "ready",
+        "osm": "failed",
+        "water_depth": "waiting_for_data",
+    }
     assert final["status"] == "partial"
     # Detaliile Sentinel se salvează o dată, după ce ambele surse s-au încheiat.
     assert [[r["source"] for r in results] for results in saved] == [["sentinel1", "sentinel2"]]
@@ -195,3 +201,120 @@ def test_road_layer_names_are_not_normalized_to_roads():
     )
     for layer_type in layer_types:
         assert exporter._normalize_layer_type(layer_type, "osm_exposure", "geojson") == layer_type
+
+
+def test_s1_flood_extent_is_rasterized_for_water_depth(monkeypatch, tmp_path):
+    import ee
+
+    geojson_path = tmp_path / "flood_extent.geojson"
+    geojson_path.write_text(
+        '{"type":"FeatureCollection","features":[{"type":"Feature","geometry":'
+        '{"type":"Polygon","coordinates":[[[27.9,45.6],[28,45.6],[28,45.7],[27.9,45.6]]]},'
+        '"properties":{}}]}',
+        encoding="utf-8",
+    )
+    calls = []
+
+    class FakeImage:
+        def toByte(self):
+            return self
+
+        def paint(self, collection, value):
+            calls.append((collection, value))
+            return self
+
+        def reproject(self, **kwargs):
+            calls.append(kwargs)
+            return "depth-mask"
+
+    monkeypatch.setattr(ee, "Geometry", lambda geometry: ("geometry", geometry))
+    monkeypatch.setattr(ee, "Feature", lambda geometry: ("feature", geometry))
+    monkeypatch.setattr(ee, "FeatureCollection", lambda features: ("collection", features))
+    monkeypatch.setattr(ee.Image, "constant", lambda value: FakeImage())
+
+    mask, origin = orchestrator._s1_flood_mask({
+        "observations": [
+            {"observation_id": "radar-pass", "acquired_at": "2024-09-14T04:21:50Z",
+             "layers": [{"layer_type": "flood_extent", "local_path": str(geojson_path)}]},
+            {"observation_id": "later-skipped", "layers": []}]
+    }, {**EVENT, "aoi": EVENT["aoi_geojson"]})
+
+    assert origin == {"mask_source": "sentinel1", "observation_id": "radar-pass",
+                      "acquired_at": "2024-09-14T04:21:50+00:00"}
+    assert mask == "depth-mask"
+    assert calls[0][1] == 1
+    assert calls[0][0][0] == "collection"
+    assert calls[1] == {"crs": "EPSG:32635", "scale": 10}
+
+
+def test_water_depth_step_uses_s2_mask_without_truthiness_checks(monkeypatch, tmp_path):
+    class Mask:
+        def __bool__(self):
+            raise AssertionError("Earth Engine image must not be evaluated as a bool")
+
+    mask = Mask()
+    received = []
+    monkeypatch.setattr(orchestrator, "update_pipeline_run", lambda *args, **kwargs: None)
+    monkeypatch.setattr(orchestrator, "process_water_depth", lambda event, image, out: (
+        received.append((image, event["mask_observation"])) or {"status": "SUCCESS", "files": {}}
+    ))
+    statuses = {}
+
+    result = orchestrator._run_water_depth_step(
+        {**EVENT, "aoi": EVENT["aoi_geojson"]},
+        {},
+        {"ee_objects": {"flood_mask": mask}, "metadata": {"scenes": {
+            "before": {"id": "baseline"}, "during": {"id": "during", "date_utc": "2024-09-16 09:17:44"}}}},
+        str(tmp_path),
+        statuses,
+        "run-1",
+    )
+
+    assert received == [(mask, {"mask_source": "sentinel2", "observation_id": "during__baseline",
+                                "acquired_at": "2024-09-16T09:17:44+00:00"})]
+    assert result["status"] == "ready"
+    assert statuses["water_depth"] == "ready"
+
+
+def test_water_depth_export_is_per_run_and_has_map_image(monkeypatch, tmp_path):
+    source_tif = tmp_path / "water_depth_m.tif"
+    source_tif.write_bytes(b"test")
+    preview = tmp_path / "water_depth_m.png"
+    preview.write_bytes(b"png")
+    rows = []
+
+    monkeypatch.setattr(exporter, "get_existing_layer_keys", lambda _: {
+        ("water_depth", None, "water_depth", None, "old-run")
+    })
+    monkeypatch.setattr(exporter, "_tif_to_png", lambda *_: (preview, [27.8, 45.5, 28.1, 45.8]))
+    monkeypatch.setattr(exporter, "upload_file", lambda *_: None)
+    monkeypatch.setattr(exporter, "insert_event_layer", lambda row: rows.append(row))
+
+    saved = exporter.export_results(
+        "event-1", "new-run", "demo-event",
+        {"source": "water_depth", "status": "ready",
+         "files": {"water_depth_geotiff": str(source_tif)}},
+    )
+
+    assert saved == 1
+    assert len(rows) == 1
+    assert rows[0]["layer_type"] == "water_depth"
+    assert rows[0]["kind"] == "image"
+    assert rows[0]["run_id"] == "new-run"
+    assert rows[0]["bounds"] == [27.8, 45.5, 28.1, 45.8]
+
+
+def test_unavailable_water_depth_export_uses_correct_type(monkeypatch):
+    rows = []
+    monkeypatch.setattr(exporter, "get_existing_layer_keys", lambda _: set())
+    monkeypatch.setattr(exporter, "insert_event_layer", lambda row: rows.append(row))
+
+    saved = exporter.export_results(
+        "event-1", "run-1", "demo-event",
+        {"source": "water_depth", "status": "waiting_for_data", "message": "No valid flood mask.", "files": {}},
+    )
+
+    assert saved == 0
+    assert rows[0]["layer_type"] == "water_depth"
+    assert rows[0]["kind"] == "image"
+    assert rows[0]["reason"] == "No valid flood mask."

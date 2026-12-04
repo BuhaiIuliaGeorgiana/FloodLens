@@ -1,14 +1,16 @@
 import json
 import tempfile
+from datetime import date, timedelta
 from pathlib import Path
 from threading import Lock
 from uuid import UUID
 
-from fastapi import BackgroundTasks, FastAPI, Header, HTTPException
+from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from . import evolution
+from .history import get_flood_history
 from .config import FRONTEND_ORIGIN
 from .sentinel_products import BUCKET, store
 from .exporter import _safe_segment
@@ -191,3 +193,23 @@ def retry_event_osm(event_id: UUID, run_id: UUID, background_tasks: BackgroundTa
         if changed:
             background_tasks.add_task(retry_osm, event, run)
         return {"run_id": str(run_id), "status": "processing"}
+
+
+
+@app.get("/events/{event_id}/history")
+def event_flood_history(event_id: UUID, years: int = Query(default=3, ge=1, le=10),
+                        from_date: date | None = None, to_date: date | None = None,
+                        authorization: str | None = Header(default=None)):
+    event = get_event(str(event_id))
+    if not event or not can_read(event, authorization):
+        raise HTTPException(404, "Eveniment indisponibil sau acces refuzat.")
+    if not event.get("aoi_geojson"):
+        raise HTTPException(422, "Evenimentul nu are o zonă de analiză.")
+    end = to_date or date.today()
+    start = from_date or end - timedelta(days=365 * years)
+    if start > end:
+        raise HTTPException(422, "Data de început trebuie să fie înaintea datei de sfârșit.")
+    try:
+        return get_flood_history(event["aoi_geojson"], start, end)
+    except (OSError, ValueError) as exc:
+        raise HTTPException(502, "Datele GDACS nu au putut fi încărcate. Încearcă din nou.") from exc

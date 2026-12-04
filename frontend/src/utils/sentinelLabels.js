@@ -10,11 +10,13 @@ const types = {
     exposed_buildings: "Clădiri potențial expuse", exposed_roads: "Drumuri potențial expuse", exposure_summary: "Rezumatul expunerii",
     road_report_pdf: "Raport străzi (PDF)", road_report_csv: "Raport străzi (CSV)", road_summary: "Sumar analiză străzi",
     roads: "Drumuri", buildings: "Clădiri", ems_reference: "Referință Copernicus EMS",
+    water_depth: "Adâncimea apei (m)", water_depth_m: "Adâncimea apei (m)",
 };
 export const periodLabel = value => ({before:"Înainte de eveniment",during:"În timpul evenimentului",after:"După eveniment"})[value] ?? value;
 export function layerLabel(layer) {
     const source = String(layer.source ?? "").toLowerCase().replace(/[-_ ]/g, "");
-    const sensor = ({sentinel1:"S1",sentinel2:"S2",osm:"OSM",osmexposure:"Expunere OSM"})[source] ?? layer.source;
+    const sensor = source === "waterdepth" ? "" :
+        ({sentinel1:"S1",sentinel2:"S2",osm:"OSM",osmexposure:"Expunere OSM"})[source] ?? layer.source;
     const file = (layer.storage_path ?? "").split("/").pop().toLowerCase().replace(/\.[^.]+$/, "");
     const kind = layer.layer_type;
     const band = layer.band ?? file.match(/(?:^|_)(vv|vh)$/)?.[1]?.toUpperCase();
@@ -26,6 +28,8 @@ export function layerLabel(layer) {
     }
     const date = layer.acquired_at ? String(layer.acquired_at).replace(" ", "T") : "";
     const utc = date && new Date(/Z$|[+-]\d\d:\d\d$/.test(date) ? date : date+"Z");
-    const time = utc && Number.isFinite(utc.getTime()) ? utc.toISOString().slice(0,16).replace("T"," ")+" UTC" : "";
-    return [sensor,name,band,source === "osm" ? layer.attribution : time || periodLabel(layer.period)].filter(Boolean).join(" · ");
+    const time = utc && Number.isFinite(utc.getTime()) ? utc.toISOString().slice(0,source === "waterdepth" ? 19 : 16).replace("T"," ")+" UTC" : "";
+    const maskSensor = {sentinel1: "Sentinel-1", sentinel2: "Sentinel-2"}[layer.mask_source];
+    const details = source === "waterdepth" ? [maskSensor, time].filter(Boolean).join(" · ") : source === "osm" ? layer.attribution : time || periodLabel(layer.period);
+    return [sensor,name,band,details].filter(Boolean).join(" · ");
 }
