@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { MapContainer, TileLayer, useMap } from "react-leaflet";
 
 import "../lib/leafletGeoman";
+import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 
 // Initial view: the whole of Romania
@@ -9,8 +10,9 @@ const ROMANIA_CENTER = [45.9, 24.9];
 
 // Adds the polygon drawing tools to the map and keeps a single zone.
 // Calls onChange with a GeoJSON Polygon, or null when the zone is removed.
-function DrawControls({ onChange }){
+function DrawControls({ onChange, initial }){
     const map = useMap();
+    const initialBoundary = useRef(initial);
     const currentLayer = useRef(null);
     const onChangeRef = useRef(onChange);
 
@@ -55,6 +57,13 @@ function DrawControls({ onChange }){
             emit(e.layer);
         }
 
+        if (initialBoundary.current) {
+            const layer = L.geoJSON(initialBoundary.current).getLayers()[0].addTo(map);
+            currentLayer.current = layer;
+            map.fitBounds(layer.getBounds(), {padding: [16, 16]});
+            layer.on("pm:edit pm:dragend", () => emit(layer));
+        }
+
         function handleRemove(e){
             if(e.layer === currentLayer.current){
                 currentLayer.current = null;
@@ -68,6 +77,8 @@ function DrawControls({ onChange }){
         return () => {
             map.off("pm:create", handleCreate);
             map.off("pm:remove", handleRemove);
+            currentLayer.current?.remove();
+            currentLayer.current = null;
             map.pm.removeControls();
         };
     }, [map]);
@@ -90,11 +101,11 @@ function FlyTo({ bounds }){
     return null;
 }
 
-function AoiDrawMap({ onChange, focus }){
+function AoiDrawMap({ onChange, focus, initial, center = ROMANIA_CENTER, zoom = 7 }){
     return(
         <MapContainer
-            center={ROMANIA_CENTER}
-            zoom={7}
+            center={center}
+            zoom={zoom}
             style={{height: "450px", width: "100%"}}
         >
             <TileLayer
@@ -102,7 +113,7 @@ function AoiDrawMap({ onChange, focus }){
                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
 
-            <DrawControls onChange={onChange}/>
+            <DrawControls onChange={onChange} initial={initial}/>
             <FlyTo bounds={focus}/>
         </MapContainer>
     );

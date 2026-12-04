@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../config/supabase";
 import { addressOf, listProperties } from "../services/propertyService";
 import { downloadReport, listReports, REPORT_LABELS, saveReport } from "../services/reportService";
-import { classifyProperty, observationPairs, polygonsOf } from "../utils/propertyExposure.mjs";
+import { utcDay } from "../utils/observationMap.mjs";
+import { assessProperty, observationPairs, polygonsOf } from "../utils/propertyExposure.mjs";
 
 async function loadLayer(layer, signal) {
     const { data } = supabase.storage.from("public-demo-layers").getPublicUrl(layer.storage_path);
@@ -14,10 +15,10 @@ async function loadLayer(layer, signal) {
 const categories = ["Potențial afectată", "Fără detecție", "Date insuficiente", "Localizare de verificat"];
 const formatDate = value => new Date(value).toLocaleString("ro-RO", { timeZone: "UTC" }) + " UTC";
 
-export default function EventPropertyAnalysis({ event, onMarkers, reportsVersion = 0 }) {
-    const observations = useMemo(() => observationPairs(event.event_layers ?? []), [event.event_layers]);
+export default function EventPropertyAnalysis({ event, day = "all", onMarkers, reportsVersion = 0 }) {
+    const observations = useMemo(() => observationPairs(event.event_layers ?? []).filter(row => day === "all" || utcDay(row.acquired_at) === day), [event.event_layers, day]);
     const [selection, setSelection] = useState("");
-    const observation = observations.find(row => row.key === selection);
+    const observation = observations.find(row => row.key === selection) ?? observations[0];
     const [properties, setProperties] = useState(null);
     const [files, setFiles] = useState(null);
     const [analysis, setAnalysis] = useState(null);
@@ -52,10 +53,32 @@ export default function EventPropertyAnalysis({ event, onMarkers, reportsVersion
     }, [observation]);
 
     const current = observation && analysis?.key === observation.key ? analysis : null;
-    const rows = useMemo(() => (properties ?? []).map(property => ({
-        ...property,
-        status: current && !current.error ? classifyProperty(property, current.coverage, current.flood) : "Analiză indisponibilă",
-    })), [properties, current]);
+    const rows = useMemo(() => (properties ?? []).map(property => {
+        let result = {status: "Analiză indisponibilă"};
+        if (current && !current.error) {
+            try { result = assessProperty(property, current.coverage, current.flood); }
+            catch { result = {status: "Analiză indisponibilă", reason: "Contur sau strat neutilizabil. Verifică geometria."}; }
+        }
+        return {...property, ...result};
+    }), [properties, current]);
+
+    async function downloadDossier(row) {
+        setBusy(true);
+        setError("");
+        try {
+            const {makeDossier} = await import("../utils/propertyDossier.mjs");
+            const response = await fetch(import.meta.env.BASE_URL + "fonts/dossier.ttf");
+            if (!response.ok) throw new Error("Fontul fișei nu a putut fi încărcat.");
+            const bytes = await makeDossier({event, row, observation, address:addressOf(row), fontBytes:await response.arrayBuffer()});
+            const url = URL.createObjectURL(new Blob([bytes], {type:"application/pdf"}));
+            const anchor = document.createElement("a");
+            anchor.href = url;
+            anchor.download = "FloodLens-"+row.id+"-"+utcDay(observation.acquired_at)+".pdf";
+            anchor.click();
+            setTimeout(() => URL.revokeObjectURL(url), 30000);
+        } catch (err) { setError(err.message); }
+        finally { setBusy(false); }
+    }
 
     useEffect(() => {
         onMarkers({ eventId: event.id, rows });
@@ -82,24 +105,27 @@ export default function EventPropertyAnalysis({ event, onMarkers, reportsVersion
     return <>
         <section className="card grid gap-3">
             <h2>Expunerea proprietăților</h2>
-            {!observations.length ? <p>Analiză indisponibilă. Este necesară o observație cu extinderea inundației și acoperirea validă.</p> :
-                <label className="field">Observație<select disabled={busy} value={selection} onChange={e => {
+            {!observations.length ? <p>Analiză indisponibilă. Pentru data afișată pe hartă este necesară o observație cu extinderea inundației și acoperirea validă.</p> :
+                <label className="field">Observație<select disabled={busy} value={observation?.key ?? ""} onChange={e => {
                     setAnalysis(null);
                     setSelection(e.target.value);
                 }}>
-                    <option value="">Alege o observație</option>
                     {observations.map(row => <option key={row.key} value={row.key}>{row.source} · {formatDate(row.acquired_at)} · {row.observation_id}</option>)}
                 </select></label>}
             {observation && !current && <p>Se încarcă straturile…</p>}
             {current?.error && <p role="alert">{current.error}</p>}
             {current && !current.error && properties && <>
-                <p>Clasificarea evaluează expunerea potențială la coordonatele proprietății.</p>
+                <p>Rezultatele folosesc conturul confirmat al terenului sau, pentru proprietăți punctuale, poziția confirmată. Apa vizibilă în apropiere poate fi în afara proprietății.</p>
                 <label className="field">Rezultat<select value={filter} onChange={e => setFilter(e.target.value)} disabled={busy}>
                     <option value="">Toate categoriile</option>
                     {categories.map(category => <option key={category}>{category}</option>)}
                 </select></label>
-                <div className="overflow-x-auto"><table className="table"><thead><tr><th>Client</th><th>Proprietate</th><th>Adresă</th><th>Rezultat</th></tr></thead>
-                    <tbody>{visible.map(row => <tr key={row.id}><td>{row.company_clients?.name}</td><td>{row.name}</td><td>{addressOf(row)}</td><td>{row.status}</td></tr>)}</tbody>
+                <div className="overflow-x-auto"><table className="table"><thead><tr><th>Client</th><th>Proprietate</th><th>Adresă</th><th>Rezultat la data selectată</th><th>Dosar și contact</th></tr></thead>
+                    <tbody>{visible.map(row => <tr key={row.id}><td>{row.company_clients?.name}</td><td>{row.name}</td><td>{addressOf(row)}</td><td><strong>{row.status}</strong><p>{row.reason}</p></td><td>
+                        <button className="btn btn-secondary btn-sm" disabled={busy || row.status === "Analiză indisponibilă"} onClick={() => downloadDossier(row)}>Descarcă fișa PDF</button>
+                        <div className="grid gap-1">{row.company_clients?.email && <a href={"mailto:"+encodeURIComponent(row.company_clients.email)+"?subject="+encodeURIComponent("Verificare proprietate · "+event.title)+"&body="+encodeURIComponent(`Bună ziua,\n\nVă contactăm pentru verificarea proprietății ${row.name} în legătură cu evenimentul ${event.title}. Aveți observații sau fotografii de la fața locului?\n\nVă mulțumim!`)}>Pregătește e-mail</a>}
+                        {row.company_clients?.phone && <a href={"tel:"+row.company_clients.phone.replace(/[^0-9+]/g,"")}>Sună · {row.company_clients.phone}</a>}
+                        {!row.company_clients?.email && !row.company_clients?.phone && "Contact neînregistrat"}</div></td></tr>)}</tbody>
                 </table></div>
                 <button className="btn justify-self-start" disabled={busy || !visible.length} onClick={exportAnalysis}>Salvează și descarcă Excel</button>
             </>}

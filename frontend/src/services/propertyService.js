@@ -7,7 +7,7 @@ export async function readResult(request) {
 }
 
 export const listProperties = (companyId) => readResult(supabase.from("client_properties")
-    .select("*,company_clients(name)").eq("company_id", companyId).order("name"));
+    .select("*,company_clients(name,email,phone)").eq("company_id", companyId).order("name"));
 
 export function saveProperty(companyId, clientId, id, values) {
     const table = supabase.from("client_properties");

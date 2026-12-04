@@ -1,3 +1,6 @@
+import AoiDrawMap from "./AoiDrawMap";
+import { area } from "@turf/area";
+import { ha } from "../utils/propertyExposure.mjs";
 import StreetSuggestions from "./StreetSuggestions";
 import { locatePlace } from "../services/geocodeService";
 import { normalize } from "../utils/places";
@@ -41,6 +44,7 @@ function AddressFocus({ target, onError }) {
 
 export default function PropertyEditor({ companyId, client, rows, companyProperties = rows, isAdmin, reload }) {
     const [editing, setEditing] = useState(null);
+    const [parcelMode, setParcelMode] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const [target, setTarget] = useState(null);
@@ -53,6 +57,7 @@ export default function PropertyEditor({ companyId, client, rows, companyPropert
     function openEditor(row) {
         setTarget(null);
         setError("");
+        setParcelMode(Boolean(row.boundary_geojson));
         setEditing(row);
     }
     function choosePlace(key, value) {
@@ -89,13 +94,18 @@ export default function PropertyEditor({ companyId, client, rows, companyPropert
         event.preventDefault();
         const latitude = editing.latitude === "" || editing.latitude == null ? null : Number(editing.latitude);
         const longitude = editing.longitude === "" || editing.longitude == null ? null : Number(editing.longitude);
-        if ((latitude === null) !== (longitude === null)) {
+        const boundary = parcelMode ? editing.boundary_geojson : null;
+        if (parcelMode && (!boundary || !(area(boundary) > 0))) {
+            setError("Desenează și închide un contur cu suprafață pozitivă.");
+            return;
+        }
+        if (!parcelMode && (latitude === null) !== (longitude === null)) {
             setError("Completează ambele coordonate sau lasă ambele câmpuri goale.");
             return;
         }
         const values = Object.fromEntries(fields.map(([key]) => [key, editing[key]?.trim() || null]));
         action(async () => {
-            await saveProperty(companyId, client.id, editing.id, { ...values, property_type: editing.property_type, latitude, longitude });
+            await saveProperty(companyId, client.id, editing.id, { ...values, property_type: editing.property_type, boundary_geojson: boundary, latitude: boundary?.coordinates[0][0][1] ?? latitude, longitude: boundary?.coordinates[0][0][0] ?? longitude });
             setEditing(null);
         });
     }
@@ -106,12 +116,12 @@ export default function PropertyEditor({ companyId, client, rows, companyPropert
         {!rows.length && <p>Nu există proprietăți înregistrate.</p>}
         <ul className="grid gap-3">{rows.map(row => <li key={row.id}>
             <strong>{row.name}</strong> · {types[row.property_type]} · {addressOf(row)}
-            <p>{row.latitude == null ? "Fără coordonate" : `${row.latitude}, ${row.longitude} · ${row.location_verified ? "Poziție confirmată" : "Localizare de verificat"}`}</p>
+            <p>{row.boundary_geojson && `Contur · ${ha(area(row.boundary_geojson) / 10000)} · `}{row.latitude == null ? "Fără coordonate" : `${row.latitude}, ${row.longitude} · ${row.location_verified ? "Poziție confirmată" : "Localizare de verificat"}`}</p>
             {isAdmin && <div className="flex flex-wrap gap-2">
                 <button className="btn btn-secondary btn-sm" disabled={busy} onClick={() => openEditor(row)}>Editează</button>
                 {!row.location_verified && row.latitude != null && <button className="btn btn-secondary btn-sm" disabled={busy}
                     onClick={() => {
-                        if (window.confirm(`Confirmi poziția ${row.latitude}, ${row.longitude} pentru ${row.name}?`))
+                        if (window.confirm(`Confirmi ${row.boundary_geojson ? "conturul desenat" : `poziția ${row.latitude}, ${row.longitude}`} pentru ${row.name}?`))
                             action(() => saveProperty(companyId, client.id, row.id, { location_verified: true }));
                     }}>Confirmă poziția</button>}
                 <button className="btn btn-danger btn-sm" disabled={busy} onClick={() => {
@@ -140,17 +150,23 @@ export default function PropertyEditor({ companyId, client, rows, companyPropert
                 <label className="field">Tip<select value={editing.property_type} onChange={e => setEditing({ ...editing, property_type: e.target.value })}>
                     {Object.entries(types).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </select></label>
-                {[["latitude", "Latitudine", 90], ["longitude", "Longitudine", 180]].map(([key, label, max]) =>
+                {!parcelMode && [["latitude", "Latitudine", 90], ["longitude", "Longitudine", 180]].map(([key, label, max]) =>
                     <label className="field" key={key}>{label}<input type="number" step="any" min={-max} max={max}
                         value={editing[key] ?? ""} onChange={e => setEditing({ ...editing, [key]: e.target.value })}/></label>)}
             </fieldset>
-            <p>Alege punctul pe hartă sau introdu coordonatele.</p>
+            <label className="field">Reprezentarea proprietății<select disabled={busy} value={parcelMode ? "parcel" : "point"} onChange={e => setParcelMode(e.target.value === "parcel")}>
+                <option value="point">Punct la adresă</option><option value="parcel">Conturul terenului</option></select></label>
+            {parcelMode ? <><p>Alege poligonul sau dreptunghiul din hartă. Închide conturul apăsând primul vârf. După salvare, confirmă conturul pentru analiză.</p>
+                <AoiDrawMap initial={editing.boundary_geojson} center={coordinates ?? undefined} zoom={coordinates ? 14 : 7}
+                    focus={target ? countyBounds[target.county] : undefined}
+                    onChange={boundary => setEditing(previous => ({...previous, boundary_geojson: boundary}))}/>
+                {editing.boundary_geojson && <p>Suprafață desenată · {ha(area(editing.boundary_geojson)/10000)}</p>}</> : <><p>Alege punctul pe hartă sau introdu coordonatele.</p>
             <MapContainer key={editing.id ?? "new"} center={coordinates ?? [45.94, 25]} zoom={coordinates ? 15 : 6} style={{ height: 280 }}>
                 <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution="&copy; OpenStreetMap contributors"/>
                 <AddressFocus target={target} onError={setError}/>
                 <ChoosePoint onChange={point => { if (!busy) setEditing({ ...editing, latitude: point.lat.toFixed(7), longitude: point.lng.toFixed(7) }); }}/>
                 {coordinates && <CircleMarker center={coordinates} radius={7}/>}
-            </MapContainer>
+            </MapContainer></>}
             <div className="flex gap-2"><button disabled={busy} className="btn">Salvează</button>
                 <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setEditing(null)}>Anulează</button></div>
         </form>}

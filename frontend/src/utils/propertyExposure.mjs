@@ -1,3 +1,6 @@
+import clip from "polygon-clipping";
+import { area } from "@turf/area";
+
 // GeoJSON folosește ordinea longitudine, latitudine.
 function ringPosition([x, y], ring) {
     let inside = false;
@@ -31,10 +34,31 @@ export function polygonsOf(data) {
 }
 
 export function classifyProperty(property, coverage, flood) {
-    if (!property.location_verified || property.longitude == null || property.latitude == null) return "Localizare de verificat";
-    const point = [property.longitude, property.latitude];
-    if (!coverage.some(polygon => inPolygon(point, polygon))) return "Date insuficiente";
-    return flood.some(polygon => inPolygon(point, polygon)) ? "Potențial afectată" : "Fără detecție";
+    return assessProperty(property, coverage, flood).status;
+}
+
+const hectares = coordinates => area({type: "MultiPolygon", coordinates}) / 10000;
+export const ha = value => new Intl.NumberFormat("ro-RO", {maximumFractionDigits: 3}).format(value) + " ha";
+
+export function assessProperty(property, coverage, flood) {
+    if (!property.location_verified || property.longitude == null || property.latitude == null)
+        return {status: "Localizare de verificat", reason: "Confirmă poziția sau conturul în pagina Clienți."};
+    if (!property.boundary_geojson) {
+        const point = [property.longitude, property.latitude];
+        if (!coverage.some(p => inPolygon(point, p))) return {status: "Date insuficiente", reason: "Punctul este în afara acoperirii valide la această dată."};
+        const detected = flood.some(p => inPolygon(point, p));
+        return {status: detected ? "Potențial afectată" : "Fără detecție", reason: detected ? "Punctul se află în extinderea detectată." : "Punct analizat, fără apă detectată la această dată."};
+    }
+    const parcel = property.boundary_geojson.coordinates;
+    const valid = coverage.length ? clip.intersection(parcel, coverage) : [];
+    const wet = valid.length && flood.length ? clip.intersection(valid, flood) : [];
+    const totalHa = hectares([parcel]);
+    const validHa = Math.min(totalHa, hectares(valid));
+    const wetHa = Math.min(validHa, hectares(wet));
+    const unknownHa = Math.max(0, totalHa - validHa);
+    const status = wetHa > 0 ? "Potențial afectată" : validHa === 0 || unknownHa > totalHa * 1e-8 ? "Date insuficiente" : "Fără detecție";
+    return {status, totalHa, validHa, wetHa, unknownHa, valid, wet,
+        reason: `Din ${ha(totalHa)}, ${ha(validHa)} au acoperire validă, ${ha(wetHa)} au apă detectată și ${ha(unknownHa)} rămân neobservate.`};
 }
 
 export function observationPairs(layers) {

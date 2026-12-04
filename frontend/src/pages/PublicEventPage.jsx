@@ -1,7 +1,8 @@
 import { layerLabel, periodLabel } from "../utils/sentinelLabels";
 import { ProductFile } from "../components/SentinelMapLayer";
+import FloodHistory from "../components/FloodHistory";
 import FloodEvolution from "../components/FloodEvolution";
-import { latestImageLayers, latestLayersByType } from "../utils/mapLayers.mjs";
+import { latestImageLayers } from "../utils/mapLayers.mjs";
 import ProcessingPanel from "../components/ProcessingPanel";
 import { useAuth } from "../hooks/useAuth";
 import EventPropertyAnalysis from "../components/EventPropertyAnalysis";
@@ -11,7 +12,7 @@ import { supabase } from "../config/supabase";
 import { useState, useEffect, useMemo } from "react";
 import { Link, useLocation, useParams } from "react-router";
 import { getEventBySlug } from "../services/eventService";
-import EventMap from "../components/EventMap";
+import ObservationMap from "../components/ObservationMap";
 import Icon from "../components/Icon";
 
 const ROAD_ANALYSIS_TYPES = ["road_segments", "road_affected", "road_nodata"];
@@ -27,6 +28,7 @@ function EventPage({ slug, processingError }){
     const { user } = useAuth();
     const [reportsVersion, setReportsVersion] = useState(0);
     const [revision, setRevision] = useState(0);
+    const [mapDate, setMapDate] = useState(null);
     const [propertyMarkers, setPropertyMarkers] = useState(null);
     const [loadedEvent,setEvent] = useState(null);
     const [loading,setLoading] = useState(true);
@@ -36,14 +38,15 @@ function EventPage({ slug, processingError }){
     const [selectedRun, setSelectedRun] = useState("");
     const runs = useMemo(() => {
         const ids = new Set((loadedEvent?.event_layers ?? []).map(layer => layer.run_id));
-        return (loadedEvent?.pipeline_runs ?? []).filter(run => ids.has(run.id) || run.sentinel_products?.length)
+        return (loadedEvent?.pipeline_runs ?? []).filter(run => ids.has(run.id) || run.sentinel_products?.length || Object.keys(run.source_details ?? {}).length)
             .sort((a,b) => b.created_at.localeCompare(a.created_at));
     }, [loadedEvent]);
     const shown = runs.find(r => r.id === selectedRun) ?? runs[0];
     const products = useMemo(() => (shown?.sentinel_products ?? []).map(p => ({...p, privateProduct:true})), [shown]);
     const event = useMemo(() => !shown ? loadedEvent : {...loadedEvent,
         event_layers: loadedEvent.event_layers.filter(l => !l.run_id || l.run_id === shown.id ||
-            (!l.acquired_at && !l.observation_id && l.status === "available"))}, [loadedEvent, shown]);
+            (!["water_depth", "water_depth_m"].includes(l.layer_type) &&
+             !l.acquired_at && !l.observation_id && l.status === "available"))}, [loadedEvent, shown]);
 
     useEffect(() => {
         let ignore = false;
@@ -98,10 +101,7 @@ function EventPage({ slug, processingError }){
         imageLayers: latestImageLayers(available.filter(
             (layer) => layer.kind === "image" && layer.bounds && !ROAD_NON_MAP_TYPES.includes(layer.layer_type)
         )),
-        roadAnalysisLayers: latestLayersByType(
-            available.filter(layer => ROAD_ANALYSIS_TYPES.includes(layer.layer_type)),
-            ROAD_ANALYSIS_TYPES
-        ),
+        roadAnalysisLayers: available.filter(layer => ROAD_ANALYSIS_TYPES.includes(layer.layer_type)),
     };
 }, [event, products]);
 
@@ -172,29 +172,30 @@ function EventPage({ slug, processingError }){
                     </select>
                 </label>}
                 <div role="group" aria-label="Vizualizarea hărții" className="flex flex-wrap gap-2">
-                    {[["layers", "Straturile evenimentului"], ["evolution", "Evoluția inundației"]].map(([value, label]) => (
+                    {[["layers", "Straturile evenimentului"], ["evolution", "Evoluția inundației"], ["history", "Istoricul inundațiilor"]].map(([value, label]) => (
                         <button key={value} type="button" aria-pressed={mapView === value}
                             className={mapView === value ? "btn" : "btn btn-secondary"}
                             onClick={() => setMapView(value)}>{label}</button>
                     ))}
                 </div>
                 {mapView === "layers" ? (
-                    <EventMap key={`layers-${shown?.id ?? event.id}`}
+                    <ObservationMap onDay={setMapDate} event={event} run={shown} key={`layers-${shown?.id ?? event.id}`}
                         properties={event.visibility === "private" && membership?.company_id === event.company_id && membership?.profile_complete && propertyMarkers?.eventId === event.id ? propertyMarkers.rows : []}
-                        aoi={event.aoi_geojson}
                         roadsLayer={roadsLayer}
                         emsLayers={emsLayers}
                         roadAnalysisLayers={roadAnalysisLayers}
                         mapProducts={mapProducts}
                         imageLayers={imageLayers}
                     />
+                ) : mapView === "history" ? (
+                    <FloodHistory key={event.id} event={event}/>
                 ) : (
                     <FloodEvolution key={`evolution-${shown?.id ?? event.id}`} event={event}
                     canSaveReport={Boolean(event.visibility === "private" && event.company_id && companyAccess)}
                     onReportSaved={() => setReportsVersion(n => n + 1)}/>
                 )}
                 {event.visibility === "private" && membership?.company_id === event.company_id && membership?.profile_complete &&
-                    <EventPropertyAnalysis event={event} onMarkers={setPropertyMarkers} reportsVersion={reportsVersion}/>}
+                    <EventPropertyAnalysis key={event.id} day={mapDate?.eventId === event.id && mapDate?.runId === shown?.id ? mapDate.day : "all"} event={event} onMarkers={setPropertyMarkers} reportsVersion={reportsVersion}/>}
                 {products.length > 0 && <details className="card">
                     <summary>Produse satelitare și cartografice ({products.length})</summary>
                     <ul className="grid gap-3 mt-3">{products.map((p,i) => <ProductFile key={p.storage_path ?? i} product={p}/>)}</ul>
