@@ -232,10 +232,15 @@ def test_s1_flood_extent_is_rasterized_for_water_depth(monkeypatch, tmp_path):
     monkeypatch.setattr(ee, "FeatureCollection", lambda features: ("collection", features))
     monkeypatch.setattr(ee.Image, "constant", lambda value: FakeImage())
 
-    mask = orchestrator._s1_flood_mask({
-        "observations": [{"layers": [{"layer_type": "flood_extent", "local_path": str(geojson_path)}]}]
+    mask, origin = orchestrator._s1_flood_mask({
+        "observations": [
+            {"observation_id": "radar-pass", "acquired_at": "2024-09-14T04:21:50Z",
+             "layers": [{"layer_type": "flood_extent", "local_path": str(geojson_path)}]},
+            {"observation_id": "later-skipped", "layers": []}]
     }, {**EVENT, "aoi": EVENT["aoi_geojson"]})
 
+    assert origin == {"mask_source": "sentinel1", "observation_id": "radar-pass",
+                      "acquired_at": "2024-09-14T04:21:50+00:00"}
     assert mask == "depth-mask"
     assert calls[0][1] == 1
     assert calls[0][0][0] == "collection"
@@ -251,20 +256,22 @@ def test_water_depth_step_uses_s2_mask_without_truthiness_checks(monkeypatch, tm
     received = []
     monkeypatch.setattr(orchestrator, "update_pipeline_run", lambda *args, **kwargs: None)
     monkeypatch.setattr(orchestrator, "process_water_depth", lambda event, image, out: (
-        received.append(image) or {"status": "SUCCESS", "files": {}}
+        received.append((image, event["mask_observation"])) or {"status": "SUCCESS", "files": {}}
     ))
     statuses = {}
 
     result = orchestrator._run_water_depth_step(
         {**EVENT, "aoi": EVENT["aoi_geojson"]},
         {},
-        {"ee_objects": {"flood_mask": mask}},
+        {"ee_objects": {"flood_mask": mask}, "metadata": {"scenes": {
+            "before": {"id": "baseline"}, "during": {"id": "during", "date_utc": "2024-09-16 09:17:44"}}}},
         str(tmp_path),
         statuses,
         "run-1",
     )
 
-    assert received == [mask]
+    assert received == [(mask, {"mask_source": "sentinel2", "observation_id": "during__baseline",
+                                "acquired_at": "2024-09-16T09:17:44+00:00"})]
     assert result["status"] == "ready"
     assert statuses["water_depth"] == "ready"
 

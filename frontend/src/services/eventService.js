@@ -24,6 +24,7 @@ export async function getEventBySlug(slug){
             event_layers (
                     id,
                     observation_id,
+                    mask_source,
                     run_id,
                     source,
                     period,

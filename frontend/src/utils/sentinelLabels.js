@@ -28,7 +28,8 @@ export function layerLabel(layer) {
     }
     const date = layer.acquired_at ? String(layer.acquired_at).replace(" ", "T") : "";
     const utc = date && new Date(/Z$|[+-]\d\d:\d\d$/.test(date) ? date : date+"Z");
-    const time = utc && Number.isFinite(utc.getTime()) ? utc.toISOString().slice(0,16).replace("T"," ")+" UTC" : "";
-    const details = source === "waterdepth" ? "" : source === "osm" ? layer.attribution : time || periodLabel(layer.period);
+    const time = utc && Number.isFinite(utc.getTime()) ? utc.toISOString().slice(0,source === "waterdepth" ? 19 : 16).replace("T"," ")+" UTC" : "";
+    const maskSensor = {sentinel1: "Sentinel-1", sentinel2: "Sentinel-2"}[layer.mask_source];
+    const details = source === "waterdepth" ? [maskSensor, time].filter(Boolean).join(" · ") : source === "osm" ? layer.attribution : time || periodLabel(layer.period);
     return [sensor,name,band,details].filter(Boolean).join(" · ");
 }

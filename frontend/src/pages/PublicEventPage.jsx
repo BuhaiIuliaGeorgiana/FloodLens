@@ -1,5 +1,6 @@
 import { layerLabel, periodLabel } from "../utils/sentinelLabels";
 import { ProductFile } from "../components/SentinelMapLayer";
+import FloodHistory from "../components/FloodHistory";
 import FloodEvolution from "../components/FloodEvolution";
 import { latestImageLayers, latestLayersByType } from "../utils/mapLayers.mjs";
 import ProcessingPanel from "../components/ProcessingPanel";
@@ -173,7 +174,7 @@ function EventPage({ slug, processingError }){
                     </select>
                 </label>}
                 <div role="group" aria-label="Vizualizarea hărții" className="flex flex-wrap gap-2">
-                    {[["layers", "Straturile evenimentului"], ["evolution", "Evoluția inundației"]].map(([value, label]) => (
+                    {[["layers", "Straturile evenimentului"], ["evolution", "Evoluția inundației"], ["history", "Istoricul inundațiilor"]].map(([value, label]) => (
                         <button key={value} type="button" aria-pressed={mapView === value}
                             className={mapView === value ? "btn" : "btn btn-secondary"}
                             onClick={() => setMapView(value)}>{label}</button>
@@ -189,6 +190,8 @@ function EventPage({ slug, processingError }){
                         mapProducts={mapProducts}
                         imageLayers={imageLayers}
                     />
+                ) : mapView === "history" ? (
+                    <FloodHistory key={event.id} event={event}/>
                 ) : (
                     <FloodEvolution key={`evolution-${shown?.id ?? event.id}`} event={event}
                     canSaveReport={Boolean(event.visibility === "private" && event.company_id && companyAccess)}

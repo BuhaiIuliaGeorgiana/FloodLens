@@ -34,6 +34,10 @@ def test_depth_from_ee_graph_to_layer(monkeypatch, tmp_path, has_depth):
              "aoi": {"type": "Polygon", "coordinates": [[[27.8,45.60],[27.81,45.60],
                      [27.81,45.61],[27.8,45.61],[27.8,45.60]]]}}
 
+    origin = {"mask_source": "sentinel2", "observation_id": "during__before",
+              "acquired_at": "2024-09-16T09:17:44+00:00"}
+    event["mask_observation"] = origin
+
     def download(image, grid, band_count):
         graph = image.serialize()
         assert "COPERNICUS/DEM/GLO30" in graph and "Image.reduceNeighborhood" in graph
@@ -52,6 +56,7 @@ def test_depth_from_ee_graph_to_layer(monkeypatch, tmp_path, has_depth):
         return
     assert result["status"] == "SUCCESS"
     with rasterio.open(result["files"]["water_depth_geotiff"]) as raster:
+        assert origin.items() <= raster.tags().items()
         assert raster.units == ("m",) and raster.nodata == -9999
         assert raster.read(1, masked=True).max() == 4.5
     rows = []
@@ -68,8 +73,11 @@ def test_depth_from_ee_graph_to_layer(monkeypatch, tmp_path, has_depth):
     monkeypatch.setattr(exporter, "upload_file", verify_png)
     for run in ("r1", "r2"):
         assert exporter.export_results("e", run, "demo", result) == 1
+    assert all(origin.items() <= row.items() for row in rows)
     assert rows[0]["storage_path"] != rows[1]["storage_path"]
     assert all(r["layer_type"] == "water_depth" and r["kind"] == "image"
                and len(r["bounds"]) == 4 for r in rows)
     products = list(sentinel_products.candidates({}, {}, depth={**result, "status": "ready"}))
+    assert products[0][1:3] == (origin["observation_id"], origin["acquired_at"])
+    assert products[0][4]["mask_source"] == origin["mask_source"]
     assert products[0][4]["local_path"] == result["files"]["water_depth_geotiff"]

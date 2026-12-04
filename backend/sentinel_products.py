@@ -10,7 +10,9 @@ BUCKET = "sentinel-products"
 def candidates(s1, s2, osm=None, depth=None):
     if depth and depth.get("status") == "ready":
         path = depth["files"]["water_depth_geotiff"]
-        yield "water_depth", "estimate", None, "water_depth_m", {"local_path": path}
+        obs = depth.get("mask_observation") or {}
+        yield "water_depth", obs.get("observation_id"), obs.get("acquired_at"), "water_depth_m", {
+            "local_path": path, "mask_source": obs.get("mask_source")}
     for obs in s1.get("observations") or []:
         for item in obs.get("layers") or []:
             kind = item["layer_type"]
@@ -71,10 +73,12 @@ def publish_products(event_id, run_id, s1, s2, osm=None, depth=None):
     for source, obs_id, acquired, kind, item in candidates(s1, s2, osm, depth):
         path = Path(item["local_path"])
         band = item.get("band")
-        folder = f"{event_id}/{run_id}/{source}/{Path(obs_id).name}/{band or 'common'}"
+        folder = f"{event_id}/{run_id}/{source}/{Path(obs_id or 'estimate').name}/{band or 'common'}"
         key = f"{folder}/{path.name}"
         product = {"source": source, "observation_id": obs_id, "acquired_at": acquired, "layer_type": kind,
                    "band": band, "attribution": item.get("attribution"), "bounds": item.get("bounds"), "format": path.suffix.lower()[1:]}
+        if item.get("mask_source"):
+            product["mask_source"] = item["mask_source"]
         try:
             mime = {".png":"image/png", ".geojson":"application/geo+json", ".tif":"image/tiff"}[path.suffix.lower()]
             store(path, key, mime)

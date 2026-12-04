@@ -7,7 +7,7 @@ from pathlib import Path
 from shapely.geometry import shape
 
 from .config import OUTPUT_DIR
-from .exporter import export_results
+from .exporter import export_results, _normalize_timestamp
 from .sentinel_products import publish_products
 from .source_details import save_sentinel_details
 from .supabase_client import get_event, update_pipeline_run
@@ -239,10 +239,16 @@ def _s1_flood_mask(s1_res: dict, event: dict):
             if geometries:
                 geometry = mapping(unary_union(geometries))
                 features = [ee.Feature(ee.Geometry(geometry))]
-                return (ee.Image.constant(0).toByte()
+                mask = (ee.Image.constant(0).toByte()
                         .paint(ee.FeatureCollection(features), 1)
                         .reproject(crs=_utm_crs_from_aoi(event["aoi"]), scale=event.get("scale", 10)))
-    return None
+                return mask, _mask_observation("sentinel1", observation)
+    return None, {}
+
+
+def _mask_observation(sensor, observation):
+    return {"mask_source": sensor, "observation_id": observation.get("observation_id"),
+            "acquired_at": _normalize_timestamp(observation.get("acquired_at"))}
 
 
 def _run_water_depth_step(event: dict, s1_res: dict, s2_res: dict, out_dir: str, source_status: dict, run_id: str) -> dict:
@@ -255,18 +261,28 @@ def _run_water_depth_step(event: dict, s1_res: dict, s2_res: dict, out_dir: str,
     try:
         # Prioritizăm masca de inundație disponibilă (S2 mai întâi, fallback S1)
         flood_mask_ee = None
+        provenance = {}
         s2_mask = s2_res.get("ee_objects", {}).get("flood_mask") if isinstance(s2_res, dict) else None
         s1_mask = s1_res.get("ee_objects", {}).get("flood_mask") if isinstance(s1_res, dict) else None
         if s2_mask is not None:
             flood_mask_ee = s2_mask
+            scenes = (s2_res.get("metadata") or {}).get("scenes") or {}
+            during, before = scenes.get("during") or {}, scenes.get("before") or {}
+            obs_id = during.get("id")
+            if obs_id and before.get("id"):
+                obs_id = f"{obs_id}__{before['id']}"
+            provenance = _mask_observation("sentinel2", {
+                "observation_id": obs_id, "acquired_at": during.get("date_utc")})
+
         elif s1_mask is not None:
             flood_mask_ee = s1_mask
+            provenance = _mask_observation("sentinel1", s1_res["ee_objects"])
         elif isinstance(s1_res, dict):
-            flood_mask_ee = _s1_flood_mask(s1_res, event)
+            flood_mask_ee, provenance = _s1_flood_mask(s1_res, event)
 
         depth_dir = os.path.join(out_dir, "depth")
 
-        depth_res = process_water_depth(event, flood_mask_ee, depth_dir)
+        depth_res = process_water_depth({**event, "mask_observation": provenance}, flood_mask_ee, depth_dir)
         raw_status = depth_res.get("status", "failed")
         normalized = "ready" if raw_status == "SUCCESS" else ("waiting_for_data" if raw_status == "NO_DATA" else "failed")
         depth_res["status"] = normalized

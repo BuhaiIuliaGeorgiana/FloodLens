@@ -66,6 +66,7 @@ ALLOWED_LAYER_TYPES = {
 # Restul (GeoTIFF-uri, straturi de context, banda VH) nu se exporta pe aceasta cale: erau tipate gresit
 # ca flood_extent si ocupau cheia stratului GeoJSON real.
 OBSERVATION_LAYER_FORMATS = {
+    "water_depth": ("tif", "tiff"),
     "flood_extent": ("geojson",),
     "valid_coverage": ("geojson",),
     "satellite_image": ("png",),
@@ -79,6 +80,7 @@ OBSERVATION_LAYER_FORMATS = {
     "road_summary": ("json",),
 }
 OBSERVATION_LAYER_KINDS = {
+    "water_depth": "image",
     "flood_extent": "geojson",
     "valid_coverage": "geojson",
     "satellite_image": "image",
@@ -253,12 +255,14 @@ def export_results(
     source = result.get("source", "unknown")
     existing = get_existing_layer_keys(event_id)
     saved_count = 0
+    provenance = (result.get("mask_observation") or {}) if source == "water_depth" else {}
 
     observations = _extract_observations(result)
 
     if not observations and result.get("status") in ("waiting_for_data", "failed"):
         default_type = _default_layer_type(source)
-        key = (source, None, default_type, None, run_id if source == "water_depth" else None)
+        key = (source, _normalize_timestamp(provenance.get("acquired_at")), default_type,
+               provenance.get("observation_id"), run_id if source == "water_depth" else None)
         if key not in existing:
             insert_event_layer({
                 "event_id": event_id,
@@ -272,9 +276,10 @@ def export_results(
                     result.get("message") if source == "water_depth" else None
                 ) or "No usable data available yet.",
                 "storage_path": None,
-                "acquired_at": None,
+                "acquired_at": provenance.get("acquired_at"),
                 "bounds": None,
-                "observation_id": None,
+                "observation_id": provenance.get("observation_id"),
+                **({"mask_source": provenance["mask_source"]} if provenance.get("mask_source") else {}),
             })
         return 0
 
@@ -353,6 +358,8 @@ def export_results(
                 "bounds": bounds,
                 "observation_id": observation_id,
             }
+            if provenance.get("mask_source"):
+                row["mask_source"] = provenance["mask_source"]
             if key in existing:
                 update_observation_layer(row)
             else:
@@ -377,6 +384,9 @@ def _extract_observations(result: dict) -> list[dict]:
         return normalized
 
     top_files = result.get("files")
+    if result.get("source") == "water_depth" and isinstance(top_files, dict) and top_files.get("water_depth_geotiff"):
+        obs = result.get("mask_observation") or {}
+        return [{**obs, "files": [{"layer_type": "water_depth", "path": top_files["water_depth_geotiff"]}]}]
     if isinstance(top_files, dict) and top_files:
         scenes = (result.get("metadata") or {}).get("scenes") or {}
         before, during = scenes.get("before") or {}, scenes.get("during") or {}

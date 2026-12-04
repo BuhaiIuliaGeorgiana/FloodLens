@@ -20,6 +20,7 @@ export function ProductFile({ product }) {
         } catch {setError("Fișierul nu a putut fi deschis.");}
     }
     return <li className="grid gap-1"><span>{layerLabel(product)} · {product.format?.toUpperCase()}</span>
+        {product.mask_source && product.observation_id && <small className="break-all">Observație: {product.observation_id}</small>}
         {product.storage_path && <button className="btn btn-secondary btn-sm justify-self-start" onClick={open}>Deschide fișierul</button>}
         {(product.warning || error) && <small>{error || product.warning}</small>}
     </li>;
