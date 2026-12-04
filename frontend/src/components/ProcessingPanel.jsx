@@ -13,19 +13,20 @@ import {
 const POLL_INTERVAL_MS = 5000;
 
 const STATUS_LABELS = {
-    queued: "Queued",
-    processing: "Processing",
-    ready: "Ready",
-    partial: "Partially ready",
-    waiting_for_data: "Waiting for new images",
-    failed: "Failed",
+    queued: "În așteptare",
+    processing: "În procesare",
+    ready: "Finalizat",
+    partial: "Rezultate parțiale",
+    waiting_for_data: "În așteptarea imaginilor",
+    failed: "Eșuat",
 };
 
 const SOURCE_LABELS = {
     sentinel1: "Sentinel-1",
     sentinel2: "Sentinel-2",
-    water_depth: "Water depth estimate",
-    osm: "OpenStreetMap exposure",
+    water_depth: "Adâncimea estimată a apei",
+    osm: "Date OpenStreetMap",
+    exposure: "Expunerea infrastructurii",
 };
 
 function formatDateTime(value){
@@ -147,8 +148,8 @@ function ProcessingPanel({ eventId, canStart, onRunFinished }){
             {run && (
                 <div>
                     <p>
-                        Status: <strong>{STATUS_LABELS[run.status] ?? run.status}</strong>
-                        {" "}(started {formatDateTime(run.created_at)})
+                        Stare: <strong>{STATUS_LABELS[run.status] ?? run.status}</strong>
+                        {" "}(începută la {formatDateTime(run.created_at)})
                     </p>
 
                     {sources.length > 0 && (

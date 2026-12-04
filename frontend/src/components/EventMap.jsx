@@ -1,3 +1,4 @@
+import {naturalColour, sortLayers, utcDay} from "../utils/observationMap.mjs";
 import SentinelMapLayer from "./SentinelMapLayer";
 import { layerGroups, mapLayerGroup } from "../utils/mapLayers.mjs";
 import { Fragment } from "react";
@@ -23,12 +24,13 @@ const DEFAULT_BOUNDS = [[43.6, 20.2], [48.3, 29.7]];
 const EMS_COLORS = ["#f4a261", "#d62828", "#6a0dad", "#2a9d8f"];
 
 // Download a GeoJSON file from Supabase Storage
-async function loadGeoJson(storagePath){
-    const result = supabase.storage
+async function loadGeoJson(layer){
+    const storagePath = layer.storage_path;
+    const url = layer.asset ? import.meta.env.BASE_URL + layer.asset : supabase.storage
         .from("public-demo-layers")
-        .getPublicUrl(storagePath);
+        .getPublicUrl(storagePath).data.publicUrl;
 
-    const response = await fetch(result.data.publicUrl);
+    const response = await fetch(url);
 
     if(!response.ok){
         throw new Error(`Could not load ${storagePath}`);
@@ -45,7 +47,7 @@ async function loadGeoJson(storagePath){
 
 function formatDate(value){
     if(!value){
-        return "unknown date";
+        return "dată necunoscută";
     }
 
     return new Date(value).toLocaleString("ro-RO", {
@@ -133,6 +135,7 @@ function EventMap({ aoi, roadsLayer, emsLayers, roadAnalysisLayers = [], imageLa
         async function loadLayers(){
             setLoading(true);
             setError("");
+            setProductError("");
             setRoads(null);
             setFloods([]);
             setRoadAnalysis([]);
@@ -140,7 +143,7 @@ function EventMap({ aoi, roadsLayer, emsLayers, roadAnalysisLayers = [], imageLa
             const errors = [];
             async function load(layer) {
                 try {
-                    const data = await loadGeoJson(layer.storage_path);
+                    const data = await loadGeoJson(layer);
                     return {layer, data};
                 } catch (error) {
                     errors.push(layer.layer_type + " (" + error.message + ")");
@@ -174,24 +177,25 @@ function EventMap({ aoi, roadsLayer, emsLayers, roadAnalysisLayers = [], imageLa
 
 
     const [choices, setChoices] = useState({});
+    const [photo, setPhoto] = useState(null);
     const items = [];
     if (aoi) items.push({id:"aoi", group:"reference", name:"Zona evenimentului", initial:true,
         view:<GeoJSON data={aoi} style={{color:"#243F43",weight:2,dashArray:"6 4",fill:false}}/>});
     for (const layer of imageLayers) {
         const [w,s,e,n] = layer.bounds;
         const { data } = supabase.storage.from("public-demo-layers").getPublicUrl(layer.storage_path);
-        items.push({id:"image:"+layer.id, group:mapLayerGroup(layer), name:layerLabel(layer),
+        items.push({id:"image:"+layer.id, group:mapLayerGroup(layer), name:layerLabel(layer), rgb:naturalColour(layer), day:utcDay(layer.acquired_at), type:layer.layer_type,
             depthLegend:["water_depth","water_depth_m"].includes(layer.layer_type),
-            view:<ImageOverlay url={data.publicUrl} bounds={[[s,w],[n,e]]} opacity={0.8} zIndex={1} attribution="Copernicus Sentinel data"/>});
+            view:<ImageOverlay url={data.publicUrl} bounds={[[s,w],[n,e]]} opacity={naturalColour(layer) ? 1 : 0.8} zIndex={naturalColour(layer) ? 1 : 2} eventHandlers={{error:()=>setProductError("Imaginea selectată nu a putut fi încărcată.")}} attribution="Copernicus Sentinel data"/>});
     }
     for (const product of mapProducts) {
-        items.push({id:"product:"+product.storage_path, group:mapLayerGroup(product), name:layerLabel(product),
+        items.push({id:"product:"+product.storage_path, group:mapLayerGroup(product), name:layerLabel(product), rgb:naturalColour(product), day:utcDay(product.acquired_at), type:product.layer_type,
             view:<SentinelMapLayer layer={product} onError={setProductError}/>});
     }
     if (roads) items.push({id:"roads", group:"infrastructure", name:"Drumuri (OpenStreetMap)", initial:true,
         view:<GeoJSON data={roads} style={{color:"#0077cc",weight:2}}/>});
     floods.forEach(({layer,data},i) => items.push({id:"ems:"+layer.id, group:"reference",
-        name:`Referință EMS · ${formatDate(layer.acquired_at)}`, initial:i === floods.length-1,
+        name:`Copernicus EMS · ${formatDate(layer.acquired_at)}`, initial:false,
         view:<GeoJSON data={data} style={{color:EMS_COLORS[i % EMS_COLORS.length],weight:1,fillOpacity:0.4}}
             onEachFeature={bindFloodPopup}/>}));
     const roadLayerStyles = {
@@ -221,7 +225,7 @@ function EventMap({ aoi, roadsLayer, emsLayers, roadAnalysisLayers = [], imageLa
         items.push({
             id:`road-analysis:${entry.layer.id}`,
             group:"infrastructure",
-            name:roadLayerNames[type],
+            name:roadLayerNames[type] + (entry.layer.acquired_at ? " · " + formatDate(entry.layer.acquired_at) : ""),
             initial:true,
             legendStyle:style,
             view:type === "road_segments" ? <>
@@ -233,35 +237,42 @@ function EventMap({ aoi, roadsLayer, emsLayers, roadAnalysisLayers = [], imageLa
                 onEachFeature={bindRoadFeaturePopup}/>,
         });
     }
-    const visible = item => choices[item.id] ?? item.initial ?? false;
+    const rgb = items.find(item => item.rgb && item.id === photo);
+    const photoOnly = Boolean(rgb);
+    const firstFlood = sortLayers(items.filter(item => item.type === "flood_extent"))[0];
+    const visible = item => photoOnly ? item.id === rgb.id || item.id === "aoi" :
+        choices[item.id] ?? item.initial ?? (item.id === firstFlood?.id);
+
 
     return(
-        <section className="card">
-            <div className="card-header"><h2 className="card-title">Harta evenimentului</h2>
-
-            {roads && (
-                <span className="badge badge-muted"><span>{roads.features.length}</span> segmente de drum</span>
-            )}
-            </div>
-
+        <div className="om-body"><aside className="om-controls">
+            <h3>Straturi pe hartă</h3>
+            {items.some(item => item.rgb) && <label className="om-photo">Imagine în culori naturale
+                <select value={rgb?.id || ""} onChange={e => {setPhoto(e.target.value); setProductError("");}}>
+                    <option value="">Hartă cu straturi</option>
+                    {items.filter(item => item.rgb).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+                </select>
+            </label>}
             {loading && <p role="status">Se încarcă straturile hărții…</p>}
             {error && <p role="alert">{error}</p>}
             {productError && <p role="alert">{productError}</p>}
-            <div className="mb-3 grid gap-2 sm:grid-cols-2" aria-label="Straturile hărții">
+            <div className="om-groups" aria-label="Straturile hărții">
                 {Object.entries(layerGroups).map(([group,[title,legend]]) => {
-                    const rows = items.filter(item => item.group === group);
+                    const rows = sortLayers(items.filter(item => item.group === group));
                     if (!rows.length && group !== "depth") return null;
-                    return <details key={group} className="rounded-lg border border-line p-2">
+                    return <details key={group} open={group === "flood" ? true : undefined}>
                         <summary className="cursor-pointer font-semibold">{title}
-                            {rows.length > 0 && ` (${rows.filter(visible).length}/${rows.length})`}
+                            <span>{rows.filter(visible).length}/{rows.length}</span>
                         </summary>
                         <p className="my-2 text-sm text-muted">{legend}</p>
+                        {group === "reference" && <a className="text-sm underline" href="https://mapping.emergency.copernicus.eu/activations/" target="_blank" rel="noreferrer">Catalogul activărilor Copernicus EMS ↗</a>}
                         {rows.length === 0 && <p className="my-2 text-sm text-muted">
                             Nu există un strat de adâncime publicat pentru această rulare.
                         </p>}
                         {rows.map(item => <label key={item.id} className="flex items-start gap-2 py-1 text-sm">
-                            <input type="checkbox" checked={visible(item)} onChange={e => {
+                            <input type="checkbox" disabled={photoOnly} checked={visible(item)} onChange={e => {
                                 const checked = e.target.checked;
+                                setProductError("");
                                 setChoices(old => ({...old, [item.id]:checked}));
                             }}/>
                             {item.legendStyle && <span aria-hidden="true" className="mt-2 inline-block w-5 shrink-0"
@@ -277,12 +288,12 @@ function EventMap({ aoi, roadsLayer, emsLayers, roadAnalysisLayers = [], imageLa
                     </details>;
                 })}
             </div>
-            <div className="overflow-hidden rounded-xl border border-line">
+            </aside><div className="om-canvas">
 
             <MapContainer
                 bounds={polygonLeafletBounds(aoi) ?? DEFAULT_BOUNDS}
                 scrollWheelZoom={false}
-                style={{height: "520px", width: "100%"}}
+                className="om-leaflet"
             >
                 <TileLayer
                     attribution={
@@ -295,7 +306,7 @@ function EventMap({ aoi, roadsLayer, emsLayers, roadAnalysisLayers = [], imageLa
 
                 {items.filter(visible).map(item => <Fragment key={item.id}>{item.view}</Fragment>)}
 
-                {properties.filter(property => property.latitude != null && property.longitude != null).map(property => (
+                {!photoOnly && properties.filter(property => property.latitude != null && property.longitude != null).map(property => (
                     <CircleMarker key={property.id} center={[property.latitude, property.longitude]} radius={7}
                         pathOptions={{ color: property.status === "Potențial afectată" ? "#b91c1c" : "#0f766e" }}>
                         <Popup><strong>{property.company_clients?.name} · {property.name}</strong>
@@ -305,36 +316,7 @@ function EventMap({ aoi, roadsLayer, emsLayers, roadAnalysisLayers = [], imageLa
             </MapContainer>
             </div>
 
-            <div className="mt-4 grid gap-1.5 text-sm text-muted">
-
-            {!loading && roadAnalysis.length === 0 && (
-                <p>Analiza străzilor nu este disponibilă încă.</p>
-            )}
-
-            {roads && (
-                <p>
-                    Liniile albastre reprezintă drumuri cartografiate,
-                    nu avarii confirmate.
-                </p>
-            )}
-
-            {imageLayers.length > 0 && (
-                <p>
-                    Activează o previzualizare satelitară din controalele hărții.
-                    Culorile depind de banda sau indicele afișat
-                    și nu confirmă singure prezența inundației.
-                </p>
-            )}
-
-            {floods.length > 0 && (
-                <p>
-                    Poligoanele colorate sunt zone inundate cartografiate de Copernicus EMS.
-                    Lipsa unui poligon în afara acoperirii cartografiate
-                    nu înseamnă că nu a existat inundație.
-                </p>
-            )}
-            </div>
-        </section>
+        </div>
     );
 }
 

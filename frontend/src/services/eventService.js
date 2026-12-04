@@ -20,7 +20,7 @@ export async function getEventBySlug(slug){
         .from("flood_events")
         .select(`
             ${EVENT_FIELDS},
-            pipeline_runs (id, created_at, sentinel_products),
+            pipeline_runs (id, created_at, sentinel_products, source_details),
             event_layers (
                     id,
                     observation_id,
