@@ -1,0 +1,14 @@
+.observation-map {background:white;border:1px solid #d5dfdf;border-radius:14px;overflow:hidden;color:#203e42;box-shadow:0 3px 14px #183e4310}
+.om-head {display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1.25rem 1.5rem;background:#f6faf9}
+.om-head h2 {font-size:1.45rem;font-weight:700;letter-spacing:-.03em}.om-head p,.om-observations span {font-size:.84rem;color:#486569}
+.om-head label,.om-photo {display:grid;gap:.35rem;font-size:.81rem;font-weight:600}
+.observation-map select {max-width:100%;border:1px solid #aebfbd;border-radius:6px;padding:.45rem;background:white;color:#203e42}
+.om-observations {display:flex;flex-wrap:wrap;border-block:1px solid #dbe5e3}.om-observations>div {flex:1 1 11rem;display:grid;gap:.2rem;padding:.65rem 1.5rem}.om-observations strong,.om-controls h3 {font-size:.92rem;font-weight:700}
+.om-quality {border-bottom:1px solid #dbe5e3;padding:.55rem 1.5rem;font-size:.84rem}.om-quality summary,.om-groups summary {cursor:pointer}.om-quality p {margin:.3rem 0}.om-quality small {display:block}
+.om-body {display:grid;grid-template-columns:minmax(230px,30%) minmax(0,1fr)}
+.om-controls {padding:1rem;max-height:560px;overflow:auto;background:#fbfcfb}.om-photo {margin:.7rem 0}.om-photo select {width:100%;font-weight:400}.om-groups {margin-top:.65rem}
+.om-groups details {padding:.65rem 0;border-top:1px solid #d5dfdf}.om-groups summary {font-size:.93rem}.om-groups summary span {float:right;color:#456763;font-size:.78rem}
+.om-groups input {accent-color:#175e59;margin-top:.18rem;flex-shrink:0}.om-groups label {line-height:1.35;overflow-wrap:anywhere}
+.om-canvas {min-width:0}.om-leaflet {width:100%;height:560px}
+@media(max-width:730px){.om-head{align-items:stretch;flex-direction:column;padding:1rem}.om-body{display:flex;flex-direction:column}.om-canvas{order:-1}.om-leaflet{height:clamp(290px,48vh,420px)}.om-controls{max-height:none}.om-observations>div{padding:.5rem .85rem}.om-quality{padding:.5rem .85rem}}
+.om-observations em{font-size:.77rem;font-style:normal;color:#84551a;font-weight:600}

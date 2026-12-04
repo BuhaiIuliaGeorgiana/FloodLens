@@ -44,11 +44,11 @@ def optical_preview(path, kind):
     from rasterio.warp import transform_bounds
 
     with rasterio.open(path) as src, WarpedVRT(src, crs="EPSG:3857", add_alpha=True, warp_mem_limit=8) as vrt:
-        factor = min(1, 768 / max(vrt.width, vrt.height))
+        factor = min(1, (1600 if kind == "true_colour" else 768) / max(vrt.width, vrt.height))
         w, h = max(1, round(vrt.width * factor)), max(1, round(vrt.height * factor))
         count = 3 if kind == "true_colour" else 1
         data = vrt.read(list(range(1, count + 1)), out_shape=(count, h, w), out_dtype="float32",
-                        resampling=Resampling.nearest)
+                        resampling=Resampling.bilinear if kind == "true_colour" else Resampling.nearest)
         valid = (vrt.read(vrt.count, out_shape=(h, w)) > 0) & np.isfinite(data).all(axis=0)
         rgba = np.zeros((h, w, 4), dtype="uint8")
         if valid.any():
@@ -61,7 +61,7 @@ def optical_preview(path, kind):
             else:
                 valid &= data[0] == 1
                 rgba[valid, :3] = (30, 115, 215) if kind == "flood_mask" else (50, 165, 105)
-            rgba[valid, 3] = 220
+            rgba[valid, 3] = 255 if kind == "true_colour" else 220
         bounds = list(transform_bounds(vrt.crs, "EPSG:4326", *vrt.bounds))
     png = path.with_name(path.stem + "_map.png")
     Image.fromarray(rgba).save(png)

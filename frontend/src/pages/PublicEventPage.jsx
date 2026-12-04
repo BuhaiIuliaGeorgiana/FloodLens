@@ -2,7 +2,7 @@ import { layerLabel, periodLabel } from "../utils/sentinelLabels";
 import { ProductFile } from "../components/SentinelMapLayer";
 import FloodHistory from "../components/FloodHistory";
 import FloodEvolution from "../components/FloodEvolution";
-import { latestImageLayers, latestLayersByType } from "../utils/mapLayers.mjs";
+import { latestImageLayers } from "../utils/mapLayers.mjs";
 import ProcessingPanel from "../components/ProcessingPanel";
 import { useAuth } from "../hooks/useAuth";
 import EventPropertyAnalysis from "../components/EventPropertyAnalysis";
@@ -12,7 +12,7 @@ import { supabase } from "../config/supabase";
 import { useState, useEffect, useMemo } from "react";
 import { Link, useLocation, useParams } from "react-router";
 import { getEventBySlug } from "../services/eventService";
-import EventMap from "../components/EventMap";
+import ObservationMap from "../components/ObservationMap";
 import Icon from "../components/Icon";
 
 const ROAD_ANALYSIS_TYPES = ["road_segments", "road_affected", "road_nodata"];
@@ -37,7 +37,7 @@ function EventPage({ slug, processingError }){
     const [selectedRun, setSelectedRun] = useState("");
     const runs = useMemo(() => {
         const ids = new Set((loadedEvent?.event_layers ?? []).map(layer => layer.run_id));
-        return (loadedEvent?.pipeline_runs ?? []).filter(run => ids.has(run.id) || run.sentinel_products?.length)
+        return (loadedEvent?.pipeline_runs ?? []).filter(run => ids.has(run.id) || run.sentinel_products?.length || Object.keys(run.source_details ?? {}).length)
             .sort((a,b) => b.created_at.localeCompare(a.created_at));
     }, [loadedEvent]);
     const shown = runs.find(r => r.id === selectedRun) ?? runs[0];
@@ -100,10 +100,7 @@ function EventPage({ slug, processingError }){
         imageLayers: latestImageLayers(available.filter(
             (layer) => layer.kind === "image" && layer.bounds && !ROAD_NON_MAP_TYPES.includes(layer.layer_type)
         )),
-        roadAnalysisLayers: latestLayersByType(
-            available.filter(layer => ROAD_ANALYSIS_TYPES.includes(layer.layer_type)),
-            ROAD_ANALYSIS_TYPES
-        ),
+        roadAnalysisLayers: available.filter(layer => ROAD_ANALYSIS_TYPES.includes(layer.layer_type)),
     };
 }, [event, products]);
 
@@ -181,9 +178,8 @@ function EventPage({ slug, processingError }){
                     ))}
                 </div>
                 {mapView === "layers" ? (
-                    <EventMap key={`layers-${shown?.id ?? event.id}`}
+                    <ObservationMap event={event} run={shown} key={`layers-${shown?.id ?? event.id}`}
                         properties={event.visibility === "private" && membership?.company_id === event.company_id && membership?.profile_complete && propertyMarkers?.eventId === event.id ? propertyMarkers.rows : []}
-                        aoi={event.aoi_geojson}
                         roadsLayer={roadsLayer}
                         emsLayers={emsLayers}
                         roadAnalysisLayers={roadAnalysisLayers}
