@@ -64,9 +64,19 @@ export async function makeDossier({event, row, observation, address, fontBytes, 
         line("Coordonate de referință: "+row.latitude+", "+row.longitude);
     }
     y -= 8;
+    if (observation.observations) {
+        line("Detecții din "+observation.day+" UTC",13,teal);
+        line("Suprafața include apa detectată cel puțin o dată. Zonele suprapuse se numără o singură dată.");
+        for (const o of observation.observations) {
+            line(o.source+" · "+new Date(o.acquired_at).toISOString().slice(11,19)+" UTC · "+o.result);
+            line(o.observation_id,9);
+        }
+        for (const o of observation.skipped ?? []) line("Observație indisponibilă: "+o.observation_id,9);
+    } else {
     line("Observația folosită",13,teal);
     line(observation.source+" · "+new Date(observation.acquired_at).toISOString().replace("T"," ").replace(/\.\d+Z$/," UTC"));
     line("ID observație: "+observation.observation_id,9);
+    }
     if (observation.run_id) line("ID rulare: "+observation.run_id,9);
     line("Generat la "+new Date().toISOString().slice(0,16).replace("T"," ")+" UTC",9);
     y -= 8;

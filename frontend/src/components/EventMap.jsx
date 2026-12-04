@@ -3,7 +3,7 @@ import SentinelMapLayer from "./SentinelMapLayer";
 import { layerGroups, mapLayerGroup } from "../utils/mapLayers.mjs";
 import { Fragment } from "react";
 import { layerLabel } from "../utils/sentinelLabels";
-import { CircleMarker, Popup } from "react-leaflet";
+import { CircleMarker, Pane, Popup } from "react-leaflet";
 import { addressOf } from "../services/propertyService";
 import { useState, useEffect } from "react";
 import {
@@ -121,7 +121,7 @@ function bindRoadPopup(feature, leafletLayer, segmentPropertiesById){
     leafletLayer.bindPopup(popup);
 }
 
-function EventMap({ aoi, roadsLayer, emsLayers, roadAnalysisLayers = [], imageLayers = [], mapProducts = [], properties = [] }){
+function EventMap({ daily, automaticIds, aoi, roadsLayer, emsLayers, roadAnalysisLayers = [], imageLayers = [], mapProducts = [], properties = [] }){
     const [productError,setProductError] = useState("");
     const [roads,setRoads] = useState(null);
     const [floods,setFloods] = useState([]);
@@ -237,17 +237,33 @@ function EventMap({ aoi, roadsLayer, emsLayers, roadAnalysisLayers = [], imageLa
                 onEachFeature={bindRoadFeaturePopup}/>,
         });
     }
+    if (daily?.observations) {
+        const layers = [
+            ["unknown","Fără acoperire",daily.unknown,"#69747d",0.26],
+            ["coverage","Suprafață analizată",daily.coverage,"#68aa93",0.28],
+            ["water","Apă detectată",daily.flood,"#145da6",0.72],
+        ];
+        for (const [id,name,coordinates,color,fillOpacity] of layers) {
+            if (coordinates.length) items.push({id:"daily-"+id, name,group:"flood",initial:true,
+                view:<GeoJSON key={daily.observations.map(o=>o.observation_id).join("|")+id}
+                    data={{type:"MultiPolygon",coordinates}} interactive={false} style={{color,weight:id==="water"?1:0,fillOpacity}}/>});
+        }
+    }
+    const [advanced,setAdvanced] = useState(false);
+    const simple = Boolean(daily?.observations) && !advanced;
     const rgb = items.find(item => item.rgb && item.id === photo);
-    const photoOnly = Boolean(rgb);
+    const photoOnly = !simple && Boolean(rgb);
     const firstFlood = sortLayers(items.filter(item => item.type === "flood_extent"))[0];
-    const visible = item => photoOnly ? item.id === rgb.id || item.id === "aoi" :
-        choices[item.id] ?? item.initial ?? (item.id === firstFlood?.id);
+    const visible = item => simple ? (item.id === "aoi" || item.id.startsWith("daily-")) && (choices[item.id] ?? true) : photoOnly ? item.id === rgb.id || item.id === "aoi" :
+        choices[item.id] ?? item.initial ?? (automaticIds ? automaticIds.includes(item.id) : item.id === firstFlood?.id);
 
 
     return(
         <div className="om-body"><aside className="om-controls">
-            <h3>Straturi pe hartă</h3>
-            {items.some(item => item.rgb) && <label className="om-photo">Imagine în culori naturale
+            <h3>{simple ? "Afișare pe hartă" : "Straturi pe hartă"}</h3>
+            {daily?.observations && <button className="daily-mode" aria-pressed={advanced} onClick={()=>setAdvanced(!advanced)}>
+                {advanced ? "Înapoi la detecții" : "Explorează straturile individuale"}</button>}
+            {!simple && items.some(item => item.rgb) && <label className="om-photo">Imagine în culori naturale
                 <select value={rgb?.id || ""} onChange={e => {setPhoto(e.target.value); setProductError("");}}>
                     <option value="">Hartă cu straturi</option>
                     {items.filter(item => item.rgb).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
@@ -258,14 +274,14 @@ function EventMap({ aoi, roadsLayer, emsLayers, roadAnalysisLayers = [], imageLa
             {productError && <p role="alert">{productError}</p>}
             <div className="om-groups" aria-label="Straturile hărții">
                 {Object.entries(layerGroups).map(([group,[title,legend]]) => {
-                    const rows = sortLayers(items.filter(item => item.group === group));
-                    if (!rows.length && group !== "depth") return null;
+                    const rows = sortLayers(items.filter(item => item.group === group && (!simple || item.id === "aoi" || item.id.startsWith("daily-"))));
+                    if (!rows.length && (simple || group !== "depth")) return null;
                     return <details key={group} open={group === "flood" ? true : undefined}>
                         <summary className="cursor-pointer font-semibold">{title}
                             <span>{rows.filter(visible).length}/{rows.length}</span>
                         </summary>
-                        <p className="my-2 text-sm text-muted">{legend}</p>
-                        {group === "reference" && <a className="text-sm underline" href="https://mapping.emergency.copernicus.eu/activations/" target="_blank" rel="noreferrer">Catalogul activărilor Copernicus EMS ↗</a>}
+                        {!simple && <p className="my-2 text-sm text-muted">{legend}</p>}
+                        {!simple && group === "reference" && <a className="text-sm underline" href="https://mapping.emergency.copernicus.eu/activations/" target="_blank" rel="noreferrer">Catalogul activărilor Copernicus EMS ↗</a>}
                         {rows.length === 0 && <p className="my-2 text-sm text-muted">
                             Nu există un strat de adâncime publicat pentru această rulare.
                         </p>}
@@ -304,7 +320,10 @@ function EventMap({ aoi, roadsLayer, emsLayers, roadAnalysisLayers = [], imageLa
                     url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                 />
 
-                {items.filter(visible).map(item => <Fragment key={item.id}>{item.view}</Fragment>)}
+                <Pane name="floodlens-valid-coverage" style={{zIndex:390, pointerEvents:"none"}}>
+                    {items.filter(item => item.type === "valid_coverage" && visible(item)).map(item => <Fragment key={item.id}>{item.view}</Fragment>)}
+                </Pane>
+                {items.filter(item => item.type !== "valid_coverage" && visible(item)).map(item => <Fragment key={item.id}>{item.view}</Fragment>)}
 
                 {!photoOnly && properties.filter(property => property.latitude != null && property.longitude != null).map(property => property.boundary_geojson ? (
                     <GeoJSON key={property.id + JSON.stringify(property.boundary_geojson)} data={property.boundary_geojson} style={{color: "#614582", weight: 2, fillOpacity: 0.06}}>

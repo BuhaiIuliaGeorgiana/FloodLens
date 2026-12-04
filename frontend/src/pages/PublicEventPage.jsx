@@ -162,7 +162,7 @@ function EventPage({ slug, processingError }){
                 {processingError && !loadedEvent?.pipeline_runs?.length && <p role="alert">
                     Evenimentul a fost salvat. {processingError} Poți încerca din nou din panoul de procesare.
                 </p>}
-                <ProcessingPanel eventId={event.id} canStart={Boolean(canProcess)}
+                <ProcessingPanel key={event.id} history={event.pipeline_runs ?? []} eventId={event.id} canStart={Boolean(canProcess)}
                     onRunFinished={() => {setSelectedRun(""); setRevision(n => n + 1);}}/>
                 {runs.length > 0 && <label className="field">Straturi afișate pentru rularea din
                     <select value={shown.id} onChange={e => setSelectedRun(e.target.value)}>
@@ -195,7 +195,7 @@ function EventPage({ slug, processingError }){
                     onReportSaved={() => setReportsVersion(n => n + 1)}/>
                 )}
                 {event.visibility === "private" && membership?.company_id === event.company_id && membership?.profile_complete &&
-                    <EventPropertyAnalysis key={event.id} day={mapDate?.eventId === event.id && mapDate?.runId === shown?.id ? mapDate.day : "all"} event={event} onMarkers={setPropertyMarkers} reportsVersion={reportsVersion}/>}
+                    <EventPropertyAnalysis key={event.id} daily={mapDate?.eventId === event.id && mapDate?.runId === shown?.id ? mapDate.daily : null} day={mapDate?.eventId === event.id && mapDate?.runId === shown?.id ? mapDate.day : "all"} event={event} onMarkers={setPropertyMarkers} reportsVersion={reportsVersion}/>}
                 {products.length > 0 && <details className="card">
                     <summary>Produse satelitare și cartografice ({products.length})</summary>
                     <ul className="grid gap-3 mt-3">{products.map((p,i) => <ProductFile key={p.storage_path ?? i} product={p}/>)}</ul>

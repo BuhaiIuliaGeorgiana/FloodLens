@@ -15,10 +15,15 @@ async function loadLayer(layer, signal) {
 const categories = ["Potențial afectată", "Fără detecție", "Date insuficiente", "Localizare de verificat"];
 const formatDate = value => new Date(value).toLocaleString("ro-RO", { timeZone: "UTC" }) + " UTC";
 
-export default function EventPropertyAnalysis({ event, day = "all", onMarkers, reportsVersion = 0 }) {
+export default function EventPropertyAnalysis({ event, day = "all", daily, onMarkers, reportsVersion = 0 }) {
     const observations = useMemo(() => observationPairs(event.event_layers ?? []).filter(row => day === "all" || utcDay(row.acquired_at) === day), [event.event_layers, day]);
     const [selection, setSelection] = useState("");
-    const observation = observations.find(row => row.key === selection) ?? observations[0];
+    const individual = day === "all" ? observations.find(row => row.key === selection) ?? observations[0] : null;
+    const observation = individual ?? (daily?.observations?.length ? {
+        day, acquired_at:daily.observations[0].acquired_at, observation_id:daily.observations.map(o=>o.observation_id).join(", "),
+        source:[...new Set(daily.observations.map(o=>o.source))].join(" + "), observations:daily.observations,
+        skipped:daily.skipped, run_id:observations[0]?.run_id
+    } : null);
     const [properties, setProperties] = useState(null);
     const [files, setFiles] = useState(null);
     const [analysis, setAnalysis] = useState(null);
@@ -42,21 +47,24 @@ export default function EventPropertyAnalysis({ event, day = "all", onMarkers, r
     }, [event, reportsVersion]);
 
     useEffect(() => {
-        if (!observation) return;
+        if (!individual) return;
         const controller = new AbortController();
         Promise.all([
-            loadLayer(observation.parts.valid_coverage[0], controller.signal),
-            loadLayer(observation.parts.flood_extent[0], controller.signal),
-        ]).then(([coverage, flood]) => setAnalysis({ key: observation.key, coverage, flood }))
-            .catch(err => { if (!controller.signal.aborted) setAnalysis({ key: observation.key, error: err.message }); });
+            loadLayer(individual.parts.valid_coverage[0], controller.signal),
+            loadLayer(individual.parts.flood_extent[0], controller.signal),
+        ]).then(([coverage, flood]) => setAnalysis({ key: individual.key, coverage, flood }))
+            .catch(err => { if (!controller.signal.aborted) setAnalysis({ key: individual.key, error: err.message }); });
         return () => controller.abort();
-    }, [observation]);
+    }, [individual]);
 
-    const current = observation && analysis?.key === observation.key ? analysis : null;
+    const current = day !== "all" ? daily : individual && analysis?.key === individual.key ? analysis : null;
     const rows = useMemo(() => (properties ?? []).map(property => {
         let result = {status: "Analiză indisponibilă"};
         if (current && !current.error) {
-            try { result = assessProperty(property, current.coverage, current.flood); }
+            try {
+                result = assessProperty(property, current.coverage, current.flood);
+                if (current.skipped?.length) result.reason += " Rezultat parțial: lipsesc observații.";
+            }
             catch { result = {status: "Analiză indisponibilă", reason: "Contur sau strat neutilizabil. Verifică geometria."}; }
         }
         return {...property, ...result};
@@ -69,11 +77,14 @@ export default function EventPropertyAnalysis({ event, day = "all", onMarkers, r
             const {makeDossier} = await import("../utils/propertyDossier.mjs");
             const response = await fetch(import.meta.env.BASE_URL + "fonts/dossier.ttf");
             if (!response.ok) throw new Error("Fontul fișei nu a putut fi încărcat.");
-            const bytes = await makeDossier({event, row, observation, address:addressOf(row), fontBytes:await response.arrayBuffer()});
+            const dossierObservation = observation.observations ? {...observation, observations:observation.observations.map(o=>({
+                ...o,result:assessProperty(row,o.coverage,o.flood).status
+            }))} : observation;
+            const bytes = await makeDossier({event, row, observation:dossierObservation, address:addressOf(row), fontBytes:await response.arrayBuffer()});
             const url = URL.createObjectURL(new Blob([bytes], {type:"application/pdf"}));
             const anchor = document.createElement("a");
             anchor.href = url;
-            anchor.download = "FloodLens-"+row.id+"-"+utcDay(observation.acquired_at)+".pdf";
+            anchor.download = "FloodLens-"+row.id+"-"+(observation.day ?? utcDay(observation.acquired_at))+".pdf";
             anchor.click();
             setTimeout(() => URL.revokeObjectURL(url), 30000);
         } catch (err) { setError(err.message); }
@@ -90,10 +101,10 @@ export default function EventPropertyAnalysis({ event, day = "all", onMarkers, r
         setBusy(true);
         setError("");
         try {
-            await saveReport(event, observation,
-                ["Client", "Proprietate", "Adresă", "Latitudine", "Longitudine", "Rezultat", "Sursă", "Observație UTC", "ID observație"],
+            await saveReport(event, observation.day ? {...observation,acquired_at:null} : observation,
+                ["Client", "Proprietate", "Adresă", "Latitudine", "Longitudine", "Rezultat", "Sursă", "Observație UTC", "ID observație","Interpretare"],
                 visible.map(row => [row.company_clients?.name, row.name, addressOf(row), row.latitude, row.longitude, row.status,
-                    observation.source, observation.acquired_at, observation.observation_id]));
+                    observation.source, observation.observations?.map(o=>o.acquired_at).join(", ") ?? observation.acquired_at, observation.observation_id,row.reason]));
             setFiles(await listReports(event));
         } catch (err) {
             setError(err.message);
@@ -106,13 +117,14 @@ export default function EventPropertyAnalysis({ event, day = "all", onMarkers, r
         <section className="card grid gap-3">
             <h2>Expunerea proprietăților</h2>
             {!observations.length ? <p>Analiză indisponibilă. Pentru data afișată pe hartă este necesară o observație cu extinderea inundației și acoperirea validă.</p> :
+                day !== "all" ? <p>Expunere pentru {day} UTC · {daily?.observations?.length ?? 0} observații incluse</p> :
                 <label className="field">Observație<select disabled={busy} value={observation?.key ?? ""} onChange={e => {
                     setAnalysis(null);
                     setSelection(e.target.value);
                 }}>
                     {observations.map(row => <option key={row.key} value={row.key}>{row.source} · {formatDate(row.acquired_at)} · {row.observation_id}</option>)}
                 </select></label>}
-            {observation && !current && <p>Se încarcă straturile…</p>}
+            {(observation || (day !== "all" && observations.length > 0)) && !current && <p>Se încarcă straturile…</p>}
             {current?.error && <p role="alert">{current.error}</p>}
             {current && !current.error && properties && <>
                 <p>Rezultatele folosesc conturul confirmat al terenului sau, pentru proprietăți punctuale, poziția confirmată. Apa vizibilă în apropiere poate fi în afara proprietății.</p>

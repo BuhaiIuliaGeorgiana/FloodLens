@@ -10,7 +10,7 @@ from .config import OUTPUT_DIR
 from .exporter import export_results, _normalize_timestamp
 from .sentinel_products import publish_products
 from .source_details import save_sentinel_details
-from .supabase_client import get_event, update_pipeline_run
+from .supabase_client import get_event, update_pipeline_run, supabase
 
 from sentinel1.pipeline import process_sentinel1
 from pipelines.osm.fetch_osm import fetch_osm
@@ -82,6 +82,16 @@ def _compute_overall_status(source_status: dict[str, str]) -> str:
 
 # Sursele rulează în paralel și împart același dicționar de stări.
 _status_lock = Lock()
+
+
+def _record_log(run_id: str, source: str, entry: str) -> None:
+    # Only operational messages intended for event readers. Raw errors stay in Render.
+    try:
+        supabase.table("pipeline_run_logs").insert({
+            "run_id": run_id, "source": source, "entry": entry,
+        }).execute()
+    except Exception as exc:
+        print(f"[journal] run={run_id}: {type(exc).__name__}", flush=True)
 
 
 def _set_source_status(run_id: str, source_status: dict, name: str, value: str) -> None:
@@ -336,9 +346,11 @@ def _process_event(event_id: str, run_id: str) -> None:
                 scopes=["https://www.googleapis.com/auth/earthengine"]
             )
             ee.Initialize(credentials=credentials, project=project)
+            _record_log(run_id, "Earth Engine", "Inițializare reușită")
             print(f"[EE] Inițializare reușită run={run_id}", flush=True)
         except Exception as exc:
             ee_error = f"{type(exc).__name__}: {exc}"
+            _record_log(run_id, "Earth Engine", "Inițializare eșuată")
             print(f"[EE FAILED] run={run_id}: {ee_error}", flush=True)
 
         s2_event = {
@@ -398,6 +410,7 @@ def _process_event(event_id: str, run_id: str) -> None:
                     source_status["water_depth"] = "failed"
                     print(f"[water_depth export FAILED] run={run_id}: {error}", flush=True)
                     continue
+                _record_log(run_id, res.get("source") or "export", f"Straturi salvate: {saved}")
                 print(f"[EXPORT] run={run_id} source={res.get('source')} saved={saved}", flush=True)
         
         publish_products(event_id, run_id, s1_result, s2_result, osm_result, depth_result)

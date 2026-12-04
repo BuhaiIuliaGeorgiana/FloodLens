@@ -1,3 +1,4 @@
+import RunJournal from "./RunJournal";
 import SentinelDetails from "./SentinelDetails";
 import { useState, useEffect, useRef } from "react";
 
@@ -37,7 +38,7 @@ function formatDateTime(value){
 
 // "Proceseaza / Actualizeaza" button and the status of the latest run.
 // Calls onRunFinished when a run ends, so the page can reload the layers.
-function ProcessingPanel({ eventId, canStart, onRunFinished }){
+function ProcessingPanel({ eventId, canStart, onRunFinished, history = [] }){
     const {user} = useAuth();
     const [run,setRun] = useState(null);
     const [loading,setLoading] = useState(true);
@@ -169,6 +170,7 @@ function ProcessingPanel({ eventId, canStart, onRunFinished }){
 
             <button type="button" className="btn btn-secondary justify-self-start" disabled={loading || starting}
                 onClick={() => {setLoading(true); setRevision(n => n + 1);}}>Verifică starea</button>
+            {run && <RunJournal latest={run} history={history} statusLabels={STATUS_LABELS} sourceLabels={SOURCE_LABELS}/>}
             <SentinelDetails details={run?.source_details}/>
             {run && !isActive && !Object.keys(run.source_details ?? {}).length && <p>Detaliile Sentinel nu au fost salvate pentru această rulare.</p>}
             {user && canStart && !isActive && (run?.source_status?.osm === "failed" || run?.source_status?.exposure === "failed") && (
