@@ -139,6 +139,17 @@ function ProcessingPanel({ eventId, canStart, onRunFinished, history = [] }){
     return(
         <section className="card grid gap-3">
             <h2>Procesarea evenimentului</h2>
+            {user && canStart && (
+                <button
+                    className="btn justify-self-start"
+                    onClick={() => handleProcess()}
+                    disabled={!isPipelineConfigured || starting || isActive || loading || Boolean(error)}
+                >
+                    {starting
+                        ? "Se pornește…"
+                        : isActive ? "Procesare în curs" : run ? "Rulează din nou analiza" : "Procesează evenimentul"}
+                </button>
+            )}
 
             {loading && <p>Se verifică starea…</p>}
 
@@ -177,17 +188,7 @@ function ProcessingPanel({ eventId, canStart, onRunFinished, history = [] }){
                 <button className="btn btn-secondary justify-self-start" disabled={starting || loading || !isPipelineConfigured}
                     onClick={() => handleProcess(run.id)}>Reîncearcă OSM și expunerea</button>
             )}
-            {user && canStart && (
-                <button
-                    className="btn justify-self-start"
-                    onClick={() => handleProcess()}
-                    disabled={!isPipelineConfigured || starting || isActive || loading || Boolean(error)}
-                >
-                    {starting
-                        ? "Se pornește…"
-                        : isActive ? "Procesare în curs" : run ? "Rulează din nou analiza" : "Procesează evenimentul"}
-                </button>
-            )}
+
 
             {user && canStart && !isPipelineConfigured && (
                 <p>Configurează VITE_PIPELINE_URL pentru a porni procesarea.</p>

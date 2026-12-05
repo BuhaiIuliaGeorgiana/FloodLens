@@ -161,6 +161,8 @@ function EventPage({ slug, processingError }){
             </div>
 
             <div className="grid gap-5">
+                <ProcessingPanel key={`processing-${event.id}`} history={event.pipeline_runs ?? []} eventId={event.id} canStart={Boolean(canProcess)}
+                    onRunFinished={() => {setSelectedRun(""); setRevision(n => n + 1);}}/>
                 {processingError && !loadedEvent?.pipeline_runs?.length && <p role="alert">
                     Evenimentul a fost salvat. {processingError} Poți încerca din nou din panoul de procesare.
                 </p>}
@@ -189,17 +191,16 @@ function EventPage({ slug, processingError }){
                         imageLayers={imageLayers}
                     />
                 ) : mapView === "history" ? (
-                    <FloodHistory key={event.id} event={event}/>
+                    <FloodHistory key={`history-${event.id}`} event={event}/>
                 ) : (
                     <FloodEvolution key={`evolution-${shown?.id ?? event.id}`} event={event}
                     canSaveReport={Boolean(event.visibility === "private" && event.company_id && companyAccess)}
                     onReportSaved={() => setReportsVersion(n => n + 1)}/>
                 )}
                 {event.visibility === "private" && membership?.company_id === event.company_id && membership?.profile_complete &&
-                    <EventPropertyAnalysis key={event.id} daily={mapDate?.eventId === event.id && mapDate?.runId === shown?.id ? mapDate.daily : null} day={mapDate?.eventId === event.id && mapDate?.runId === shown?.id ? mapDate.day : "all"} event={event} onMarkers={setPropertyMarkers} reportsVersion={reportsVersion}/>}
-                {event.visibility === "private" && event.company_id && companyAccess && <EventCaseFiles key={event.id} event={event}/>}
-                <ProcessingPanel key={event.id} history={event.pipeline_runs ?? []} eventId={event.id} canStart={Boolean(canProcess)}
-                    onRunFinished={() => {setSelectedRun(""); setRevision(n => n + 1);}}/>
+                    <EventPropertyAnalysis key={`properties-${event.id}`} daily={mapDate?.eventId === event.id && mapDate?.runId === shown?.id ? mapDate.daily : null} day={mapDate?.eventId === event.id && mapDate?.runId === shown?.id ? mapDate.day : "all"} event={event} onMarkers={setPropertyMarkers} reportsVersion={reportsVersion}/>}
+                {event.visibility === "private" && event.company_id && companyAccess && <EventCaseFiles key={`cases-${event.id}`} event={event}/>}
+
                 {products.length > 0 && <details className="card">
                     <summary>Produse satelitare și cartografice ({products.length})</summary>
                     <ul className="grid gap-3 mt-3">{products.map((p,i) => <ProductFile key={p.storage_path ?? i} product={p}/>)}</ul>
