@@ -2,6 +2,7 @@ import {useDailyFlood} from "./useDailyFlood";
 import {useMemo, useState, useEffect} from "react";
 import EventMap from "./EventMap";
 import {emsReferences, utcDay} from "../utils/observationMap.mjs";
+import {observationPairs} from "../utils/propertyExposure.mjs";
 import {latestLayersByType} from "../utils/mapLayers.mjs";
 import "./observationMap.css";
 
@@ -21,9 +22,13 @@ export default function ObservationMap({event, run, onDay, emsLayers, imageLayer
     const dates = [...new Set([...all.map(l => utcDay(l.acquired_at)), ...radar.map(o => utcDay(o.acquired_at)), utcDay(optical?.date_utc)].filter(Boolean))].sort();
     const satelliteDays = [...imageLayers,...mapProducts].filter(l => ["sentinel1","sentinel2"].includes(String(l.source).toLowerCase().replace(/[-_ ]/g,"")))
         .map(l => utcDay(l.acquired_at)).filter(Boolean).sort();
-    const day = selected === "all" || dates.includes(selected) ? selected : satelliteDays.at(-1) || dates.at(-1) || "all";
-    const [choice,setChoice] = useState("");
-    const {options, selected:single, data:daily,reload} = useDailyFlood(event,run?.id,day,choice);
+    const newestMaskDay = useMemo(()=>observationPairs(event.event_layers ?? [])
+        .filter(row=>!run?.id || row.run_id===run.id).map(row=>utcDay(row.acquired_at)).filter(Boolean).sort().at(-1),
+        [event.event_layers,run?.id]);
+    const day = selected === "all" || dates.includes(selected) ? selected : newestMaskDay || satelliteDays.at(-1) || dates.at(-1) || "all";
+    const [excluded,setExcluded] = useState([]);
+    const {options, selected:included, data:loaded,reload} = useDailyFlood(event,run?.id,day,excluded);
+    const daily = useMemo(()=> options.length && !included.length ? {error:"Selectează cel puțin o observație."} : loaded,[options.length,included.length,loaded]);
     useEffect(() => { onDay?.({eventId:event.id, runId:run?.id, day, daily}); }, [event.id, run?.id, day, daily, onDay]);
     const view = useMemo(() => {
         const include = l => day === "all" || utcDay(l.acquired_at) === day || staticLayer(l);
@@ -35,26 +40,27 @@ export default function ObservationMap({event, run, onDay, emsLayers, imageLayer
         const products = [...view.imageLayers,...view.mapProducts].filter(l => String(l.source).toLowerCase().replace(/[-_ ]/g,"") === source);
         return products.length;
     });
+    const dateControls = <>
+        <label className="map-date">Data observațiilor (UTC)<select value={day} onChange={e=>{setSelected(e.target.value);setExcluded([]);}}>
+            <option value="all">Toate datele</option>
+            {dates.map(d=><option key={d} value={d}>{formatDay(d)}</option>)}
+        </select></label>
+        {options.length>0 && <details className="map-acquisitions"><summary>Observații incluse · {included.length}/{options.length}</summary>
+            {options.map(o=><label key={o.key}><input type="checkbox" checked={!excluded.includes(o.key)}
+                onChange={e=>setExcluded(list=>list.includes(o.key)?list.filter(k=>k!==o.key):[...list,o.key])}/>
+                <span>{o.source} · {new Date(o.acquired_at).toISOString().slice(11,19)} UTC<small>{o.observation_id}</small></span></label>)}
+            {excluded.length>0 && <button className="btn btn-secondary btn-sm" onClick={()=>setExcluded([])}>Include toate observațiile</button>}
+        </details>}
+        {day !== "all" && <div className="map-feedback" role="status">{!options.length ? "Nu există măști cu acoperire validă pentru această dată." :
+            daily?.error ?? (!daily ? "Se combină măștile zilei…" : "")}
+            {daily?.skipped?.length>0 && <p>Rezultat parțial · {daily.skipped.map(o=>o.source+" "+new Date(o.acquired_at).toISOString().slice(11,16)+" UTC").join(", ")} indisponibil.</p>}
+            {included.length>0 && (daily?.error || daily?.skipped?.length>0) && <button className="btn btn-secondary btn-sm" onClick={reload}>Reîncearcă</button>}
+        </div>}
+    </>;
     return <section className="observation-map">
-        <header className="om-head"><div><h2>Harta evenimentului</h2><p>{[event.locality,event.county].filter(Boolean).join(", ")}</p></div>
-        <label>Data observației (UTC)<select value={day} onChange={e => {setSelected(e.target.value); setChoice("");}}>
-            <option value="all">Toate datele și straturile fără dată</option>
-            {dates.map(d => <option key={d} value={d}>{formatDay(d)}</option>)}
-        </select></label></header>
-        {day !== "all" && <section className="daily-summary">
-            <div className="daily-heading"><div><h3>{single ? "Observația selectată" : "Detecțiile zilei"}</h3>
-                <p>Albastrul marchează apa detectată cel puțin o dată în intervalul afișat.</p></div>
-                {options.length > 0 && <label>Observații<select value={single?.key ?? ""} onChange={e=>setChoice(e.target.value)}>
-                    <option value="">Toate observațiile ({options.length})</option>
-                    {options.map(o=><option key={o.key} value={o.key}>{o.source} · {new Date(o.acquired_at).toISOString().slice(11,19)} UTC · {o.observation_id}</option>)}
-                </select></label>}</div>
-            <div role="status">{!options.length ? "Nu există măști cu acoperire validă asociată. Previzualizările disponibile pot fi inspectate în lista straturilor."
-                : daily?.error ? daily.error : !daily ? "Se combină măștile observațiilor…" :
-                daily.flood.length ? "" : "Nicio detecție în acoperirea validă disponibilă."}
-                {daily?.skipped?.length > 0 && <p>Rezultat parțial · Observații indisponibile: {daily.skipped.map(o=>o.source+" "+new Date(o.acquired_at).toISOString().slice(11,16)+" UTC").join(", ")}.</p>}
-                {(daily?.error || daily?.skipped?.length > 0) && <button className="btn btn-secondary btn-sm" onClick={reload}>Reîncearcă</button>}</div>
-            {daily?.observations && <div className="daily-legend"><span>Apă detectată</span><span>Analizat fără detecție</span><span>Fără acoperire în zona evenimentului</span></div>}
-        </section>}
+        <header className="om-head"><div><h2>Harta inundației</h2><p>{[event.locality,event.county].filter(Boolean).join(", ")}</p></div>
+        {daily?.observations && <div className="water-total"><strong>{daily.wetHa.toLocaleString("ro-RO",{maximumFractionDigits:2})} <small>ha</small></strong><span>Apă detectată în selecție</span></div>}</header>
+        <EventMap key={day} daily={daily} dateControls={dateControls} automaticIds={day === "all" ? undefined : []} {...props} {...view} aoi={event.aoi_geojson}/>
         <details className="daily-sources"><summary>Surse și calitatea datelor</summary>
         <div className="om-observations" aria-live="polite">
             {["Sentinel-1 · Radar","Sentinel-2 · Optic"].map((name,i) => <div key={name}>
@@ -71,6 +77,6 @@ export default function ObservationMap({event, run, onDay, emsLayers, imageLayer
                 {details.sentinel2.analyzable_area_pct != null && " · Suprafață analizabilă "+Number(details.sentinel2.analyzable_area_pct).toLocaleString("ro-RO",{maximumFractionDigits:1})+"%"}</p>}
             </details>}
         </details>
-        <EventMap key={day+"|"+(single?.key ?? "")} daily={daily} automaticIds={day === "all" ? undefined : []} {...props} {...view} aoi={event.aoi_geojson}/>
+
     </section>;
 }

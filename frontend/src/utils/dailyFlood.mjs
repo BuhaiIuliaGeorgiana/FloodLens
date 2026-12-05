@@ -1,3 +1,4 @@
+import {area} from "@turf/area";
 import clip from "polygon-clipping";
 import { observationPairs } from "./propertyExposure.mjs";
 import { utcDay } from "./observationMap.mjs";
@@ -19,5 +20,6 @@ export function mergeDaily(observations, aoi) {
     const coverage = coverageParts.length ? clip.union(...coverageParts) : [];
     const flood = wetParts.length ? clip.union(...wetParts) : [];
     const unknown = aoi ? clip.difference(aoi.coordinates,coverage) : [];
-    return {coverage,flood,unknown,observations:contributions};
+    const wetHa = area({type:"MultiPolygon",coordinates:flood}) / 10000;
+    return {coverage,flood,unknown,wetHa,observations:contributions};
 }

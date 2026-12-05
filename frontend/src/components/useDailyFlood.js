@@ -3,13 +3,13 @@ import {supabase} from "../config/supabase";
 import {observationsOnDay} from "../utils/dailyFlood.mjs";
 
 const url = layer => supabase.storage.from("public-demo-layers").getPublicUrl(layer.storage_path).data.publicUrl;
-export function useDailyFlood(event,runId,day,choice) {
+export function useDailyFlood(event,runId,day,excluded) {
     const options = useMemo(()=>observationsOnDay(event.event_layers ?? [],day,runId),[event.event_layers,day,runId]);
-    const selected = options.find(row=>row.key===choice);
-    const request = useMemo(()=> (selected ? [selected] : options).map(row=>({
+    const selected = useMemo(()=>options.filter(row=>!excluded.includes(row.key)),[options,excluded]);
+    const request = useMemo(()=> selected.map(row=>({
         source:row.source, acquired_at:row.acquired_at, observation_id:row.observation_id,
         coverageUrl:url(row.parts.valid_coverage[0]), floodUrl:url(row.parts.flood_extent[0])
-    })),[options,selected]);
+    })),[selected]);
     const [loaded,setLoaded] = useState(null);
     const [retry,setRetry] = useState(0);
     useEffect(()=>{

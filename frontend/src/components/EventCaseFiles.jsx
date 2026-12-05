@@ -3,6 +3,7 @@ import {addNote,addPhoto,caseRegister,fieldNotes,fieldPhotos,openCase,photoUrl} 
 import Icon from "./Icon";
 const date = value => new Date(value).toLocaleString("ro-RO",{dateStyle:"medium",timeStyle:"short",timeZone:"Europe/Bucharest"});
 function Detail({file}) {
+    const [editor,setEditor]=useState(null);
     const [notes,setNotes]=useState([]),[photos,setPhotos]=useState([]);
     const [body,setBody]=useState(""),[image,setImage]=useState(null),[preview,setPreview]=useState(null);
     const [error,setError]=useState(""),[busy,setBusy]=useState(false),[revision,setRevision]=useState(0),[loading,setLoading]=useState(true);
@@ -25,7 +26,7 @@ function Detail({file}) {
         perform(async()=>{
             noteKey.current ??= crypto.randomUUID();
             await addNote(file.id,noteKey.current,body.trim());
-            setBody("");noteKey.current=null;setRevision(n=>n+1);
+            setEditor(null);setBody("");noteKey.current=null;setRevision(n=>n+1);
         });
     }
     function savePhoto(e) {
@@ -33,23 +34,32 @@ function Detail({file}) {
         perform(async()=>{
             photoKey.current ??= crypto.randomUUID();
             await addPhoto(file.id,photoKey.current,image);
-            setImage(null);input.current.value="";photoKey.current=null;setRevision(n=>n+1);
+            setEditor(null);setImage(null);input.current.value="";photoKey.current=null;setRevision(n=>n+1);
         });
     }
     return <article className="case-detail">
-        <small>Dosar {file.id.slice(0,8).toUpperCase()} · {date(file.created_at)}</small>
-        <h3>{file.client_properties?.name}</h3><p>{file.client_properties?.company_clients?.name} · {file.client_properties?.locality}</p>
+        <header className="folder-head"><span>Dosar / {file.id.slice(0,8).toUpperCase()}</span>
+            <time>{date(file.created_at)}</time></header>
+        <h3>{file.client_properties?.name}</h3>
+        <dl className="folder-meta"><div><dt>Client</dt><dd>{file.client_properties?.company_clients?.name}</dd></div>
+            <div><dt>Localitate</dt><dd>{file.client_properties?.locality}</dd></div></dl>
         {error && <p role="alert">{error} <button type="button" onClick={()=>{setError("");setRevision(n=>n+1);}}>Reîncarcă</button></p>}
-        <h4>Observații de teren</h4>
-        <form onSubmit={saveNote}><label className="field">Observație<textarea rows={3} maxLength={5000} required disabled={busy} value={body}
+        <div className="field-actions"><button className="btn btn-sm" aria-expanded={editor==="note"} disabled={busy}
+            onClick={()=>setEditor(editor==="note"?null:"note")}><Icon name="edit" size={16}/>Notează observație</button>
+            <button className="btn btn-secondary btn-sm" aria-expanded={editor==="photo"} disabled={busy}
+            onClick={()=>{setEditor(editor==="photo"?null:"photo");setImage(null);photoKey.current=null;}}><Icon name="plus" size={16}/>Încarcă fotografie</button></div>
+        {editor==="note" && <form onSubmit={saveNote}><label className="field">Observație<textarea rows={3} maxLength={5000} required disabled={busy} value={body}
             onChange={e=>{setBody(e.target.value);noteKey.current=null;}}/></label>
-            <button className="btn btn-sm" disabled={busy || !body.trim()}>Salvează observația</button></form>
+            <button className="btn btn-sm" disabled={busy || !body.trim()}>Salvează observația</button></form>}
         {loading && <p role="status">Se încarcă fișa…</p>}
-        {notes.map(n=><div className="case-entry" key={n.id}><time>{date(n.created_at)}</time><p>{n.body}</p></div>)}
-        <h4>Fotografii de teren</h4>
-        <form onSubmit={savePhoto}><label className="field">Fotografie · JPG, PNG sau WebP, maximum 10 MB
+        {editor==="photo" && <form onSubmit={savePhoto}><label className="field">Fotografie · JPG, PNG sau WebP, maximum 10 MB
             <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={e=>{setImage(e.target.files[0]);photoKey.current=null;}}/></label>
-            <button className="btn btn-secondary btn-sm" disabled={!image || busy}>Adaugă fotografia</button></form>
+            <button className="btn btn-secondary btn-sm" disabled={!image || busy}>Adaugă fotografia</button></form>}
+        <div className="field-section-title"><h4>Observații de teren</h4><span>{notes.length}</span></div>
+        {!loading && !error && !notes.length && <p className="field-empty">Nicio observație înregistrată.</p>}
+        {notes.map(n=><div className="case-entry" key={n.id}><time>{date(n.created_at)}</time><p>{n.body}</p></div>)}
+        <div className="field-section-title"><h4>Fotografii</h4><span>{photos.length}</span></div>
+        {!loading && !error && !photos.length && <p className="field-empty">Nicio fotografie încărcată.</p>}
         {photos.map((p,i)=><button type="button" className="case-photo" key={p.name} disabled={busy}
             onClick={()=>perform(async()=>setPreview({url:await photoUrl(file.id,p.name),label:"Fotografie din "+date(p.created_at)}))}>
             <Icon name="layers" size={16}/> Fotografie {photos.length-i} · {date(p.created_at)}</button>)}
@@ -68,26 +78,32 @@ export default function EventCaseFiles({event}) {
     },[event.id,revision]);
     const clients=new Map((data?.eligible ?? []).map(p=>[p.client_id,p.client_name]));
     const parcels=data?.eligible.filter(p=>p.client_id===client) ?? [];
-    const file=data?.files.find(f=>f.id===active);
+    const file=data?.files.find(f=>f.id===active) ?? data?.files[0];
+    const [creating,setCreating]=useState(false);
+    const showForm=creating || !data?.files.length;
     async function open(e) {
         e.preventDefault();setBusy(true);setError("");
-        try {const id=await openCase(event.id,property);setData(await caseRegister(event.id));setActive(id);}
+        try {const id=await openCase(event.id,property);setData(await caseRegister(event.id));setActive(id);setCreating(false);}
         catch(err){setError(err.message);}finally{setBusy(false);}
     }
     return <section id="dosare" className="case-register">
-        <header><h2>Dosarele evenimentului</h2>{data && <span>{data.files.length} {data.files.length===1 ? "dosar deschis" : "dosare deschise"}</span>}</header>
+        <header className="register-head"><div><span className="register-location">{event.locality ?? event.title}</span>
+            <h2>Dosare de teren</h2></div>
+            {data && <div className="register-total"><strong>{String(data.files.length).padStart(2,"0")}</strong><span>{data.files.length===1?"dosar deschis":"dosare deschise"}</span></div>}</header>
         {error && <p role="alert">{error} <button onClick={()=>{setError("");setRevision(v=>v+1);}}>Reîncearcă</button></p>}
         {!data && !error && <p role="status">Se încarcă registrul…</p>}
-        {data && <div className="case-layout"><div><h3>Proprietăți în zonă</h3>
+        {data && <div className="case-layout"><div className="case-index"><div className="field-section-title"><h3>Registru</h3>
+            {clients.size>0 && data.files.length>0 && <button className="index-new" aria-expanded={creating} onClick={()=>setCreating(!creating)}><Icon name={creating?"close":"plus"} size={16}/>{creating?"Închide":"Deschide dosar"}</button>}</div>
+            {showForm && <>
             {clients.size ? <form onSubmit={open}>
                 <label className="field">Client<select required disabled={busy} value={client} onChange={e=>{setClient(e.target.value);setProperty("");}}>
                     <option value="">Alege clientul</option>{[...clients].map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
                 <label className="field">Proprietate<select required disabled={!client || busy} value={property} onChange={e=>setProperty(e.target.value)}>
                     <option value="">Alege proprietatea</option>{parcels.map(p=><option key={p.property_id} value={p.property_id}>{p.property_name} · {p.locality}</option>)}</select></label>
                 <button className="btn" disabled={busy || !property}><Icon name="briefcase" size={16}/>Deschide dosarul</button>
-            </form> : <p>Nicio proprietate localizată a firmei nu intersectează zona evenimentului.</p>}
-            {data.files.length>0 && <nav aria-label="Dosare deschise"><h4>Dosare deschise</h4>{data.files.map(f=>
-                <button aria-pressed={active===f.id} key={f.id} onClick={()=>setActive(f.id)}>
+            </form> : <p>Nicio proprietate localizată a firmei nu intersectează zona evenimentului.</p>}</>}
+            {data.files.length>0 && <nav aria-label="Dosare deschise">{data.files.map(f=>
+                <button aria-pressed={file?.id===f.id} key={f.id} onClick={()=>setActive(f.id)}>
                     <span>{f.client_properties?.company_clients?.name}<strong>{f.client_properties?.name}</strong></span><Icon name="arrowRight" size={17}/></button>)}</nav>}
         </div>{file ? <Detail key={file.id} file={file}/> : <div className="case-placeholder"><Icon name="briefcase" size={32}/><p>Alege un dosar sau deschide unul pentru o proprietate din zonă.</p></div>}</div>}
     </section>;

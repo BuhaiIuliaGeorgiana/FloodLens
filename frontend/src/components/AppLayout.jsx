@@ -34,7 +34,7 @@ function AppShell() {
     const displayName=profile?.first_name ? `${profile.first_name} ${profile.last_name}` : user.email;
     const initials=profile?.first_name ? profile.first_name[0]+profile.last_name[0] : user.email[0];
     const companyReady=company && membership.profile_complete;
-    return <div className="min-h-screen lg:grid lg:grid-cols-[264px_1fr]">
+    return <div className="min-h-screen lg:grid lg:grid-cols-[212px_minmax(0,1fr)]">
         <div className="sticky top-0 z-[1001] flex items-center justify-between gap-4 bg-deep-teal px-4 py-3 lg:hidden">
             <Brand to="/home" light/>
             <button className="btn p-2 border-white/20 bg-transparent" aria-label={open ? "Închide meniul" : "Deschide meniul"}

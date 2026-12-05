@@ -121,7 +121,7 @@ function bindRoadPopup(feature, leafletLayer, segmentPropertiesById){
     leafletLayer.bindPopup(popup);
 }
 
-function EventMap({ daily, automaticIds, aoi, roadsLayer, emsLayers, roadAnalysisLayers = [], imageLayers = [], mapProducts = [], properties = [] }){
+function EventMap({ dateControls, daily, automaticIds, aoi, roadsLayer, emsLayers, roadAnalysisLayers = [], imageLayers = [], mapProducts = [], properties = [] }){
     const [productError,setProductError] = useState("");
     const [roads,setRoads] = useState(null);
     const [floods,setFloods] = useState([]);
@@ -240,11 +240,11 @@ function EventMap({ daily, automaticIds, aoi, roadsLayer, emsLayers, roadAnalysi
     if (daily?.observations) {
         const layers = [
             ["unknown","Fără acoperire",daily.unknown,"#69747d",0.26],
-            ["coverage","Suprafață analizată",daily.coverage,"#68aa93",0.28],
-            ["water","Apă detectată",daily.flood,"#145da6",0.72],
+            ["coverage","Suprafață analizată",daily.coverage,"#83b9d1",0.25],
+            ["water","Apă detectată",daily.flood,"#126fae",0.75],
         ];
         for (const [id,name,coordinates,color,fillOpacity] of layers) {
-            if (coordinates.length) items.push({id:"daily-"+id, name,group:"flood",initial:true,
+            if (coordinates.length) items.push({id:"daily-"+id, name,group:"flood",initial:true,swatch:color,
                 view:<GeoJSON key={daily.observations.map(o=>o.observation_id).join("|")+id}
                     data={{type:"MultiPolygon",coordinates}} interactive={false} style={{color,weight:id==="water"?1:0,fillOpacity}}/>});
         }
@@ -259,7 +259,7 @@ function EventMap({ daily, automaticIds, aoi, roadsLayer, emsLayers, roadAnalysi
 
 
     return(
-        <div className="om-body"><aside className="om-controls">
+        <div className="om-body"><aside className="om-controls">{dateControls}
             <h3>{simple ? "Afișare pe hartă" : "Straturi pe hartă"}</h3>
             {daily?.observations && <button className="daily-mode" aria-pressed={advanced} onClick={()=>setAdvanced(!advanced)}>
                 {advanced ? "Înapoi la detecții" : "Explorează straturile individuale"}</button>}
@@ -293,6 +293,7 @@ function EventMap({ daily, automaticIds, aoi, roadsLayer, emsLayers, roadAnalysi
                             }}/>
                             {item.legendStyle && <span aria-hidden="true" className="mt-2 inline-block w-5 shrink-0"
                                 style={{borderTop:`${item.legendStyle.weight}px ${item.legendStyle.dashArray ? "dashed" : "solid"} ${item.legendStyle.color}`}}/>}
+                            {item.swatch && <i aria-hidden="true" className="map-swatch" style={{background:item.swatch}}/>}
                             {item.name}
                             {item.depthLegend && <span className="ml-auto flex shrink-0 items-center gap-1.5 text-xs text-muted">
                                 <span>0 m</span>

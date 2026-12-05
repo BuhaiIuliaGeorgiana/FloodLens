@@ -28,3 +28,14 @@ test("UTC date, run and matched coverage determine which observations are eligib
     assert.equal(observationsOnDay(layers,"2024-09-14","a").length,0);
     assert.equal(observationsOnDay(layers,"2024-09-15","a").length,0);
 });
+
+test("S1 and S2 on the same UTC day contribute disjoint water, counting their overlap once",()=>{
+    const r=mergeDaily([
+        {source:"sentinel1",coverage:[box(20,25)],flood:[box(21,24)]},
+        {source:"sentinel2",coverage:[box(22,28)],flood:[box(23,26)]},
+        {source:"sentinel1",coverage:[box(27,30)],flood:[box(28,29)]}
+    ],aoi);
+    const m=assessProperty({...point(21),boundary_geojson:aoi},r.coverage,r.flood);
+    assert.ok(Math.abs(r.wetHa/m.totalHa-.6)<1e-8);
+    assert.equal(r.observations.length,3);
+});
