@@ -2,7 +2,7 @@
 
 /* FloodLens palette — usable as bg-deep-teal, text-dusty-aqua, border-mist etc. */
 @theme {
-    --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-sans: "DM Sans", sans-serif;
 
     --color-deep-teal: #243F43;
     --color-deep-teal-dark: #1A2F32;
@@ -98,3 +98,63 @@
     box-shadow: var(--shadow-soft) !important; font-size: .8rem;
 }
 .leaflet-control-layers label { display: block; }
+
+/* Surfaces and semantic colours used by the workspace and the public viewer. */
+:root {
+    color-scheme:dark; --panel:#14242a; --panel-high:#1a3037; --ink:#e9f2f2; --accent:#82dfc4;
+    --color-canvas:#0d191e; --color-subtle:#203339; --color-line:#31454b; --color-muted:#afc2c6;
+    --color-deep-teal:#152c32; --color-deep-teal-dark:#102228; --color-dusty-aqua:#87c8bb;
+    --color-aqua-soft:#23463f; --color-sand-soft:#41382c; --color-sand-dark:#eacb9e;
+    --color-success:#99dbb3; --color-success-soft:#213f32; --color-warning:#ecc58b; --color-warning-soft:#423724;
+    --color-danger:#ffb1a6; --color-danger-soft:#462e30; --color-mist:#93afa9;
+}
+html,body {color:var(--ink);background:var(--color-canvas)}
+.card,.bg-white {background:var(--panel)}
+.text-deep-teal,.badge,.icon-chip,input:not([type=checkbox],[type=radio]),select,textarea {color:var(--ink)}
+input:not([type=checkbox],[type=radio]),select,textarea {background-color:#102026;color-scheme:dark}
+:focus-visible {outline:3px solid var(--accent);outline-offset:3px}
+.card {box-shadow:0 6px 22px #030e111f;border-radius:14px;min-width:0}
+.btn {background:var(--accent);color:#082c25;border-color:transparent}
+.btn:hover {background:#a6ecd8;color:#082c25}
+.btn-secondary,.btn-ghost {background:var(--panel-high);border-color:var(--color-line);color:var(--ink)}
+.btn-secondary:hover,.btn-ghost:hover {background:#284149;color:white}
+.btn-danger,.badge-danger {background:var(--color-danger-soft);color:var(--color-danger)}
+.badge-muted {color:var(--color-muted)}.badge-success {color:var(--color-success)}.badge-warning {color:var(--color-warning)}.badge-sand {color:var(--color-sand-dark)}
+.work-sidebar {background:#102329;border-right:1px solid var(--color-line)}
+.work-sidebar nav a[aria-current=page] {background:#24443e;box-shadow:inset 3px 0 var(--accent)}
+.work-sidebar .btn:not(.btn-sand) {background:transparent;color:var(--color-muted);border-color:var(--color-line)}
+.work-sidebar .bg-sand {color:#263732}.work-sidebar select option {background:#14242a;color:white}
+.table th {background:#1b3036;color:#b8cdce;padding-block:.85rem}
+.table tbody tr:hover {background:#1b2e34}
+.work-hero,.radar-preview {position:relative;isolation:isolate;overflow:hidden;border:1px solid #37524e;border-radius:16px}
+.work-hero {background:#122c2a;padding:clamp(1.35rem,3vw,2.7rem);margin-bottom:1.15rem}
+.work-hero::before {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#142c2b 4%,#142c2bf2 31%,#142c2b95 63%,#15272533),url("../assets/pechea-radar.webp") center right / cover no-repeat}
+.work-hero>div {max-width:72%}.work-hero h1,.event-heading h1 {font-size:clamp(1.8rem,3.8vw,3rem);letter-spacing:-.045em;overflow-wrap:anywhere}
+.work-hero p {color:#dfebea;margin:.55rem 0 1.15rem}
+.work-hero small,.radar-preview figcaption {position:absolute;bottom:.6rem;right:.8rem;background:#0a1a1de8;color:#d4e4e3;padding:.25rem .55rem;border-radius:4px;font-size:.7rem}
+.radar-preview img {width:100%;height:clamp(200px,27vw,350px);object-fit:cover}
+.work-stats {display:flex;flex-wrap:wrap;gap:.8rem;margin-bottom:1.25rem}
+.work-stat {flex:1 1 11rem;display:flex;align-items:center;gap:1rem;background:var(--panel);border:1px solid var(--color-line);border-radius:12px;padding:1rem 1.2rem}
+.work-stat-icon {display:grid;place-items:center;width:40px;height:40px;border-radius:10px;background:#22413e;color:var(--accent)}
+.work-stat div {display:grid;gap:.2rem}.work-stat div span,.work-action small {color:var(--color-muted);font-size:.82rem}
+.work-stat strong {font-variant-numeric:tabular-nums;font-size:1.65rem;line-height:1.2}
+.work-columns {display:grid;grid-template-columns:minmax(0,1.65fr) minmax(255px,1fr);align-items:start;gap:1rem}
+.work-actions {display:grid}.work-action {display:flex;align-items:center;gap:.7rem;text-decoration:none;padding:.75rem 0;border-top:1px solid var(--color-line)}
+.work-action>span:nth-child(2){min-width:0;flex:1}.work-action strong,.work-action small {display:block}.work-action:hover strong {color:var(--accent)}
+.work-action>svg {color:var(--color-muted)}.work-action .icon-chip {width:34px;height:34px;color:#a6d9cd}
+.event-heading {margin:0 0 1.4rem;padding:0 0 1.3rem;border-bottom:1px solid var(--color-line)}
+.event-views {display:flex;flex-wrap:wrap;gap:.35rem;padding:.35rem;width:fit-content;background:#14252a;border:1px solid var(--color-line);border-radius:12px}
+.event-views button {white-space:normal}.event-views button[aria-pressed=false] {background:transparent;color:var(--color-muted);border-color:transparent}
+.observation-map.observation-map {color:var(--ink);background:var(--panel);border-color:var(--color-line);box-shadow:none}
+.observation-map :is(.om-head,.daily-summary,.om-controls) {background:var(--panel)}
+.observation-map .daily-summary {background:#172f30}
+.observation-map :is(.om-head p,.om-observations span,.daily-heading p,.daily-summary [role=status],.om-groups summary span) {color:var(--color-muted)}
+.observation-map .daily-heading h3 {color:#b4efde}
+.observation-map :is(.daily-summary,.daily-sources>summary,.om-quality,.om-observations,.om-groups details) {border-color:var(--color-line)}
+.observation-map :is(select,.daily-mode) {background:#102429;color:var(--ink);border-color:#50686b}
+.observation-map .om-observations em {color:var(--color-warning)}
+.leaflet-container {color-scheme:light;color:#193535;background:#dce7e3}
+.leaflet-container .leaflet-control-layers {background:white;color:#193535}
+.leaflet-container a {color:#07516b}.leaflet-container .leaflet-control-zoom a {color:#172d32}
+@media(max-width:850px){.work-columns{grid-template-columns:1fr}}
+@media(max-width:600px){.work-hero{padding-bottom:2.7rem}.work-hero>div{max-width:100%}.work-stat{padding:.75rem;flex-basis:9rem}.event-views{width:100%}.event-views button{flex:1;padding:.55rem .35rem;font-size:.81rem}.event-views button svg{display:none}.card{padding:1rem}}

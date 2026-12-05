@@ -41,9 +41,11 @@ function AppShell() {
                 aria-expanded={open} onClick={()=>setOpen(!open)}><Icon name={open ? "close" : "menu"} className="size-5"/></button>
         </div>
         <aside onClick={e=>{ if(e.target.closest("a")) setOpen(false); }}
-            className={`fixed inset-y-0 left-0 z-[1002] flex w-[min(264px,85vw)] flex-col gap-5 overflow-y-auto bg-deep-teal px-4 py-5 text-[#DDE6E2] transition-transform
+            className={`work-sidebar fixed inset-y-0 left-0 z-[1002] flex w-[min(264px,85vw)] flex-col gap-5 overflow-y-auto bg-deep-teal px-4 py-5 text-[#DDE6E2] transition-transform
                 lg:sticky lg:top-0 lg:h-screen lg:w-auto lg:translate-x-0 ${open ? "translate-x-0 shadow-[0_0_0_100vmax_rgb(15_28_30/.45)]" : "-translate-x-full"}`}>
-            <div className="px-1.5"><Brand to="/home" light/></div>
+            <div className="flex items-center justify-between px-1.5"><Brand to="/home" light/>
+                <button type="button" className="lg:hidden p-2" aria-label="Închide meniul" onClick={()=>setOpen(false)}><Icon name="close" size={20}/></button>
+            </div>
             {company && <div className="grid gap-1 rounded-lg bg-white/6 p-3">
                 <span className="text-[0.7rem] font-bold uppercase tracking-widest text-dusty-aqua">Firma activă</span>
                 {memberships.length>1
@@ -84,7 +86,7 @@ function AppShell() {
             </div>
         </aside>
         <main className="min-w-0 px-4 pb-12 pt-5 sm:px-8 lg:pt-8">
-            <div className="mx-auto grid max-w-[1120px] gap-5">
+            <div className="mx-auto grid max-w-[1380px] gap-5">
                 {(error || logoutError) && <p role="alert">{error || logoutError}</p>}
                 {membership && !membership.profile_complete && <p className="notice">Completează <Link to="/profile">profilul profesional</Link> pentru {company.name} ca să ai acces la datele firmei.</p>}
                 <div><Outlet/></div>
@@ -96,7 +98,7 @@ function AppShell() {
 function PublicShell() {
     const link=({isActive})=>`rounded-lg px-3 py-2 text-[0.92rem] font-medium no-underline hover:bg-subtle ${isActive ? "bg-subtle" : ""}`;
     return <div className="flex min-h-screen flex-col">
-        <header className="sticky top-0 z-[1001] border-b border-line bg-canvas/90 backdrop-blur">
+        <header className="sticky top-0 z-[1001] border-b border-line bg-canvas">
             <div className="mx-auto flex max-w-[1180px] items-center justify-between gap-4 px-4 py-3 sm:px-8">
                 <Brand/>
                 <nav className="flex items-center gap-1.5" aria-label="Navigare principală">

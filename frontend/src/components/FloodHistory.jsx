@@ -71,7 +71,7 @@ export default function FloodHistory({ event }) {
                 </div>
 
                 {data && (
-                    <div style={{ fontSize: "0.875rem", color: "#475569" }}>
+                    <div style={{ fontSize: "0.875rem", color: "var(--color-muted)" }}>
                         <strong>{data.event_count}</strong> eveniment(e) · Perioadă acoperită:{" "}
                         <strong>{data.covered_period?.from_date}</strong> –{" "}
                         <strong>{data.covered_period?.to_date}</strong>
@@ -80,7 +80,7 @@ export default function FloodHistory({ event }) {
             </div>
 
             {/* Map showing event AOI + selected historical flood polygon */}
-            <div style={{ height: "420px", borderRadius: "8px", overflow: "hidden", border: "1px solid #e2e8f0" }}>
+            <div style={{ height: "420px", borderRadius: "8px", overflow: "hidden", border: "1px solid var(--color-line)" }}>
                 <MapContainer bounds={bounds} style={{ height: "100%", width: "100%" }} scrollWheelZoom={false}>
                     <TileLayer
                         attribution="&copy; OpenStreetMap contributors"
@@ -114,16 +114,16 @@ export default function FloodHistory({ event }) {
             </div>
 
             {/* Loading / Error / Empty / List */}
-            {loading && <p style={{ color: "#64748b" }}>Se caută evenimente istorice în GDACS...</p>}
+            {loading && <p style={{ color: "var(--color-muted)" }}>Se caută evenimente istorice în GDACS...</p>}
 
             {!loading && error && (
-                <div style={{ padding: "0.75rem 1rem", borderRadius: "6px", background: "#fef2f2", color: "#991b1b" }}>
+                <div style={{ padding: "0.75rem 1rem", borderRadius: "6px", background: "var(--color-danger-soft)", color: "var(--color-danger)" }}>
                     {error} <button type="button" className="btn btn-secondary" onClick={() => setAttempt(n => n + 1)}>Reîncearcă</button>
                 </div>
             )}
 
             {!loading && !error && data && events.length === 0 && (
-                <div style={{ padding: "1rem", borderRadius: "6px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
+                <div style={{ padding: "1rem", borderRadius: "6px", background: "var(--panel)", border: "1px solid var(--color-line)" }}>
                     {data.message}
                 </div>
             )}
@@ -140,22 +140,22 @@ export default function FloodHistory({ event }) {
                                     cursor: "pointer",
                                     padding: "0.875rem 1rem",
                                     borderRadius: "8px",
-                                    border: isSelected ? "2px solid #ea580c" : "1px solid #e2e8f0",
-                                    background: isSelected ? "#fff7ed" : "#ffffff",
+                                    border: isSelected ? "2px solid var(--color-sand)" : "1px solid var(--color-line)",
+                                    background: isSelected ? "var(--color-sand-soft)" : "var(--panel)",
                                 }}
                             >
                                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "0.5rem" }}>
                                     <strong>{item.title}</strong>
-                                    <span style={{ fontSize: "0.85rem", color: "#475569" }}>
+                                    <span style={{ fontSize: "0.85rem", color: "var(--color-muted)" }}>
                                         {item.from_date} – {item.to_date}
                                     </span>
                                 </div>
-                                <div style={{ fontSize: "0.85rem", color: "#475569", marginTop: "0.35rem" }}>
+                                <div style={{ fontSize: "0.85rem", color: "var(--color-muted)", marginTop: "0.35rem" }}>
                                     Sursă: <strong>{item.source}</strong> · Observații grupate:{" "}
                                     <strong>{item.observation_count}</strong>
                                     {item.alert_level ? ` · Nivel alertă: ${item.alert_level}` : ""}
                                 </div>
-                                <div style={{ fontSize: "0.8rem", color: "#64748b", marginTop: "0.25rem" }}>
+                                <div style={{ fontSize: "0.8rem", color: "var(--color-muted)", marginTop: "0.25rem" }}>
                                     Asociere: {item.association_method}
                                 </div>
                                 {item.reference_url && (
@@ -165,7 +165,7 @@ export default function FloodHistory({ event }) {
                                             target="_blank"
                                             rel="noreferrer"
                                             onClick={(e) => e.stopPropagation()}
-                                            style={{ fontSize: "0.85rem", color: "#0369a1" }}
+                                            style={{ fontSize: "0.85rem", color: "var(--color-sand)" }}
                                         >
                                             Deschide raportul sursă ↗
                                         </a>
@@ -179,7 +179,7 @@ export default function FloodHistory({ event }) {
 
             {/* Documented grouping rule & disclaimer */}
             {data && (
-                <div style={{ fontSize: "0.8rem", color: "#64748b", borderTop: "1px solid #e2e8f0", paddingTop: "0.75rem", display: "grid", gap: "0.25rem" }}>
+                <div style={{ fontSize: "0.8rem", color: "var(--color-muted)", borderTop: "1px solid var(--color-line)", paddingTop: "0.75rem", display: "grid", gap: "0.25rem" }}>
                     <div><strong>Regulă grupare:</strong> {data.grouping_rule}</div>
                     <div><strong>Notă:</strong> {data.disclaimer}</div>
                 </div>

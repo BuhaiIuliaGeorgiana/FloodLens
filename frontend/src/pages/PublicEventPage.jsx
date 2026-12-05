@@ -1,3 +1,4 @@
+import EventCaseFiles from "../components/EventCaseFiles";
 import { layerLabel, periodLabel } from "../utils/sentinelLabels";
 import { ProductFile } from "../components/SentinelMapLayer";
 import FloodHistory from "../components/FloodHistory";
@@ -144,7 +145,7 @@ function EventPage({ slug, processingError }){
         <>
             <Link to="/" className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted no-underline hover:text-deep-teal"><Icon name="arrowLeft" className="size-4"/>Înapoi</Link>
 
-            <div className="mb-7">
+            <div className="event-heading">
                 <div>
                     <div className="eyebrow">Eveniment de inundație</div>
                     <h1 className="text-[1.75rem]">{event.title}</h1>
@@ -156,14 +157,14 @@ function EventPage({ slug, processingError }){
                         {event.visibility === "private" && <span className="badge badge-muted"><Icon name="lock" className="size-3"/>Privat</span>}
                     </div>
                 </div>
+                {event.visibility === "private" && event.company_id && companyAccess && <a className="btn btn-secondary" href="#dosare"><Icon name="briefcase" size={16}/>Dosare</a>}
             </div>
 
             <div className="grid gap-5">
                 {processingError && !loadedEvent?.pipeline_runs?.length && <p role="alert">
                     Evenimentul a fost salvat. {processingError} Poți încerca din nou din panoul de procesare.
                 </p>}
-                <ProcessingPanel key={event.id} history={event.pipeline_runs ?? []} eventId={event.id} canStart={Boolean(canProcess)}
-                    onRunFinished={() => {setSelectedRun(""); setRevision(n => n + 1);}}/>
+
                 {runs.length > 0 && <label className="field">Straturi afișate pentru rularea din
                     <select value={shown.id} onChange={e => setSelectedRun(e.target.value)}>
                         {runs.map(run => <option key={run.id} value={run.id}>
@@ -171,11 +172,11 @@ function EventPage({ slug, processingError }){
                         </option>)}
                     </select>
                 </label>}
-                <div role="group" aria-label="Vizualizarea hărții" className="flex flex-wrap gap-2">
+                <div role="group" aria-label="Vizualizarea hărții" className="event-views">
                     {[["layers", "Straturile evenimentului"], ["evolution", "Evoluția inundației"], ["history", "Istoricul inundațiilor"]].map(([value, label]) => (
                         <button key={value} type="button" aria-pressed={mapView === value}
                             className={mapView === value ? "btn" : "btn btn-secondary"}
-                            onClick={() => setMapView(value)}>{label}</button>
+                            onClick={() => setMapView(value)}><Icon name={{layers:"layers",evolution:"chart",history:"calendar"}[value]} size={16}/>{label}</button>
                     ))}
                 </div>
                 {mapView === "layers" ? (
@@ -196,6 +197,9 @@ function EventPage({ slug, processingError }){
                 )}
                 {event.visibility === "private" && membership?.company_id === event.company_id && membership?.profile_complete &&
                     <EventPropertyAnalysis key={event.id} daily={mapDate?.eventId === event.id && mapDate?.runId === shown?.id ? mapDate.daily : null} day={mapDate?.eventId === event.id && mapDate?.runId === shown?.id ? mapDate.day : "all"} event={event} onMarkers={setPropertyMarkers} reportsVersion={reportsVersion}/>}
+                {event.visibility === "private" && event.company_id && companyAccess && <EventCaseFiles key={event.id} event={event}/>}
+                <ProcessingPanel key={event.id} history={event.pipeline_runs ?? []} eventId={event.id} canStart={Boolean(canProcess)}
+                    onRunFinished={() => {setSelectedRun(""); setRevision(n => n + 1);}}/>
                 {products.length > 0 && <details className="card">
                     <summary>Produse satelitare și cartografice ({products.length})</summary>
                     <ul className="grid gap-3 mt-3">{products.map((p,i) => <ProductFile key={p.storage_path ?? i} product={p}/>)}</ul>

@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 import Icon from "../components/Icon";
-import logo from "../assets/logo.png";
+import radar from "../assets/pechea-radar.webp";
 
 const FEATURES = [
     ["satellite","Sentinel-1 radar","Detectăm apa prin nori și noaptea, comparând imaginile radar dinainte și din timpul inundației."],
@@ -27,7 +27,7 @@ export default function IndexPage() {
             <div>
                 <div className="eyebrow">Monitorizare inundații din satelit</div>
                 <h1 className="mb-5 text-[clamp(2.1rem,4.5vw,3.3rem)] leading-[1.08] tracking-[-0.025em]">
-                    Vezi unde a ajuns apa, <span className="text-dusty-aqua">fără să aștepți la fața locului.</span></h1>
+                    Unde a ajuns apa<span className="text-sand">?</span></h1>
                 <p className="mb-7 max-w-xl text-lg text-muted">FloodLens combină imagini Sentinel-1 și Sentinel-2 cu date OpenStreetMap pentru a cartografia rapid zonele inundate și infrastructura expusă.</p>
                 <div className="flex flex-wrap gap-3">
                     <Link to="/demo" className="btn btn-lg">Vezi demo <Icon name="arrowRight" className="size-[18px]"/></Link>
@@ -38,10 +38,8 @@ export default function IndexPage() {
                         <div key={value}><strong className="block text-base text-deep-teal">{value}</strong>{label}</div>)}
                 </div>
             </div>
-            <div className="relative aspect-square w-full max-w-[260px] justify-self-center max-md:order-first md:max-w-[420px]">
-                <div className="absolute inset-[6%] rounded-full bg-[radial-gradient(circle_at_30%_30%,var(--color-mist),var(--color-cloud)_70%)]"/>
-                <img src={logo} alt="Logo FloodLens: satelit deasupra unui râu" className="relative size-full rounded-full object-contain mix-blend-multiply"/>
-            </div>
+            <figure className="radar-preview"><img src={radar} alt="Imagine radar Sentinel-1 a zonei Pechea"/>
+                <figcaption>Copernicus Sentinel-1 · Pechea, 14 septembrie 2024</figcaption></figure>
         </section>
 
         <section className="py-14">

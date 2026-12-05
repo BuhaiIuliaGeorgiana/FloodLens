@@ -5,6 +5,7 @@ import { BrowserRouter } from "react-router";
 import AuthProvider from "./context/AuthProvider";
 import App from "./App.jsx";
 import "./styles/global.css";
+import "./styles/fieldbook.css";
 
 
 createRoot(document.getElementById("root")).render(

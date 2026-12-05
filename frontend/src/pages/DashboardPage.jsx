@@ -4,20 +4,19 @@ import { Link } from "react-router";
 import { useCompany } from "../hooks/useCompany";
 import { listEvents } from "../services/eventService";
 import Icon from "../components/Icon";
-import PageHeader from "../components/PageHeader";
+
 import EventList from "../components/EventList";
 
-function Tile({to,icon,title,text,sand}) {
-    return <Link to={to} className="flex flex-col gap-1.5 rounded-xl border border-line bg-white p-5 text-deep-teal no-underline transition hover:-translate-y-px hover:border-mist hover:shadow-soft">
-        <span className={`icon-chip mb-1 ${sand ? "icon-chip-sand" : ""}`}><Icon name={icon} className="size-5"/></span>
-        <strong className="text-[0.95rem]">{title}</strong><span className="text-sm text-muted">{text}</span>
+function Tile({to,icon,title,text}) {
+    return <Link to={to} className="work-action">
+        <span className="icon-chip"><Icon name={icon} size={19}/></span>
+        <span><strong>{title}</strong><small>{text}</small></span><Icon name="arrowRight" size={16}/>
     </Link>;
 }
 
-const grid = "grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(220px,100%),1fr))]";
-
-function Stat({value,label}) {
-    return <div className="card px-5 py-4"><div className="text-3xl font-bold leading-tight">{value}</div><div className="text-sm text-muted">{label}</div></div>;
+function Stat({value,label,icon}) {
+    return <div className="work-stat"><span className="work-stat-icon"><Icon name={icon} size={19}/></span>
+        <div><span>{label}</span><strong>{value}</strong></div></div>;
 }
 
 function DashboardPage(){
@@ -60,24 +59,33 @@ function DashboardPage(){
 
     return(
         <>
-            <PageHeader eyebrow="Dashboard" title={company ? company.name : "Spațiul tău de lucru"}
-                description={company ? (isAdmin ? "Administrezi firma, echipa și clienții." : "Ai acces la datele, clienții și evenimentele firmei.")
-                    : "Evenimentele tale personale. Creează o firmă sau acceptă o invitație pentru a lucra în echipă."}>
-                <Link to="/events/new" className="btn"><Icon name="plus" className="size-[18px]"/>Eveniment nou</Link>
-            </PageHeader>
-
-            <div className="grid gap-5">
-            <div className={grid}>
-                <Stat value={eventsLoading ? "–" : events.length} label="Evenimente vizibile"/>
-                <Stat value={eventsLoading ? "–" : ongoing} label="În desfășurare"/>
-                {company && <Stat value={eventsLoading ? "–" : companyEvents} label="Evenimente ale firmei"/>}
+            <header className="work-hero"><div>
+                <div className="eyebrow">Dashboard</div><h1>{company?.name ?? "Spațiul tău de lucru"}</h1>
+                <p>{company ? "Monitorizarea evenimentelor și a proprietăților din portofoliu." : "Evenimente personale și analize de inundație."}</p>
+                <Link to="/events/new" className="btn"><Icon name="plus" size={17}/>Eveniment nou</Link>
+            </div><small>Copernicus Sentinel-1 · Pechea, septembrie 2024</small></header>
+            <div className="work-stats">
+                <Stat icon="layers" value={eventsLoading || eventsError ? "–" : events.length} label="Evenimente vizibile"/>
+                <Stat icon="water" value={eventsLoading || eventsError ? "–" : ongoing} label="În desfășurare"/>
+                {company && <Stat icon="building" value={eventsLoading || eventsError ? "–" : companyEvents} label="Evenimente ale firmei"/>}
             </div>
+            <div className="work-columns">
+            <section className="card" aria-labelledby="events-title">
+                <div className="card-header"><h2 id="events-title" className="card-title">Evenimente de inundație</h2></div>
 
+                {eventsLoading && <p className="loading">Se încarcă evenimentele…</p>}
+                {eventsError && <p role="alert">{eventsError}</p>}
+
+                {!eventsLoading && !eventsError && (
+                    <EventList events={events} empty={<><strong className="block text-deep-teal">Niciun eveniment încă</strong>
+                        <Link to="/events/new">Creează primul eveniment</Link> sau explorează <Link to="/demo">demo-ul</Link>.</>}/>
+                )}
+            </section>
             <section className="card" aria-labelledby="actions-title">
                 <div className="card-header"><h2 id="actions-title" className="card-title">Acțiuni rapide</h2>
                     {company && <span className="badge">{isAdmin ? "Administrator" : "Angajat"}</span>}</div>
-                <div className={grid}>
-                    <Tile to="/events/new" icon="plus" title="Eveniment nou" text="Desenează zona afectată și pornește analiza."/>
+                <div className="work-actions">
+
                     <Tile to="/profile" icon="user" title="Profil" text="Datele tale profesionale." sand/>
                     {companyReady && isAdmin && <>
                         <Tile to="/company/employees" icon="users" title="Gestionare angajați" text="Invitații, profiluri și membri."/>
@@ -94,17 +102,7 @@ function DashboardPage(){
                 </div>
             </section>
 
-            <section className="card" aria-labelledby="events-title">
-                <div className="card-header"><h2 id="events-title" className="card-title">Evenimente de inundație</h2></div>
 
-                {eventsLoading && <p className="loading">Se încarcă evenimentele…</p>}
-                {eventsError && <p role="alert">{eventsError}</p>}
-
-                {!eventsLoading && !eventsError && (
-                    <EventList events={events} empty={<><strong className="block text-deep-teal">Niciun eveniment încă</strong>
-                        <Link to="/events/new">Creează primul eveniment</Link> sau explorează <Link to="/demo">demo-ul</Link>.</>}/>
-                )}
-            </section>
             </div>
         </>
     );
