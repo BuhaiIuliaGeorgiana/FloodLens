@@ -8,6 +8,43 @@ export const isPipelineConfigured = Boolean(PIPELINE_URL);
 // The run is still going; the page keeps checking its status
 export const ACTIVE_STATUSES = ["queued", "processing"];
 
+export async function searchEventProperties(eventId, {query, day = "all", runId, signal}) {
+    if (!isPipelineConfigured) {
+        throw new Error("Serviciul de procesare nu este configurat.");
+    }
+
+    const {data: {session}, error: sessionError} = await supabase.auth.getSession();
+    if (sessionError) throw sessionError;
+    if (!session?.access_token) {
+        throw new Error("Autentifică-te din nou pentru a căuta proprietăți.");
+    }
+
+    const params = new URLSearchParams({q: query, day});
+    if (runId) params.set("run_id", runId);
+
+    let response;
+    try {
+        response = await fetch(
+            `${PIPELINE_URL.replace(/\/+$/, "")}/events/${eventId}/search?${params}`,
+            {
+                headers: {Authorization: `Bearer ${session.access_token}`},
+                signal,
+            }
+        );
+    } catch {
+        throw new Error("Căutarea nu a putut fi efectuată. Încearcă din nou.");
+    }
+
+    if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        throw new Error(typeof body?.detail === "string"
+            ? body.detail
+            : `Serviciul de procesare a răspuns cu eroarea ${response.status}.`);
+    }
+
+    return response.json();
+}
+
 // Ask the service to process (or update) an event. Returns the run_id.
 // The user's access token is sent so the service can check who asked.
 export async function startProcessing(eventId, osmRunId = null){

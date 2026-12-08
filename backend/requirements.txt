@@ -4,3 +4,5 @@ supabase
 python-dotenv
 matplotlib
 reportlab
+shapely>=2.0
+pyproj>=3.6

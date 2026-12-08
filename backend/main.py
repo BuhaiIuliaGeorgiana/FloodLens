@@ -11,6 +11,7 @@ from pydantic import BaseModel
 
 from . import evolution
 from .history import get_flood_history
+from .property_search import ExposureDataError, search_event_properties
 from .config import FRONTEND_ORIGIN
 from .sentinel_products import BUCKET, store
 from .exporter import _safe_segment
@@ -213,3 +214,35 @@ def event_flood_history(event_id: UUID, years: int = Query(default=3, ge=1, le=1
         return get_flood_history(event["aoi_geojson"], start, end)
     except (OSError, ValueError) as exc:
         raise HTTPException(502, "Datele GDACS nu au putut fi încărcate. Încearcă din nou.") from exc
+
+
+@app.get("/events/{event_id}/search")
+def search_event_clients(
+    event_id: UUID,
+    q: str = Query(min_length=1, max_length=120),
+    limit: int = Query(default=20, ge=1, le=50),
+    day: str = Query(default="all", max_length=10),
+    run_id: UUID | None = None,
+    authorization: str | None = Header(default=None),
+):
+    event = get_event(str(event_id))
+    if not event or not can_read(event, authorization):
+        raise HTTPException(404, "Eveniment indisponibil sau acces refuzat.")
+    query = q.strip()
+    if not query:
+        raise HTTPException(422, "Introdu un nume de client sau o adresă.")
+    if day != "all":
+        try:
+            date.fromisoformat(day)
+        except ValueError as exc:
+            raise HTTPException(422, "Data trebuie să fie în formatul AAAA-LL-ZZ sau «all».") from exc
+    try:
+        return search_event_properties(
+            event,
+            query,
+            limit,
+            day=day,
+            run_id=str(run_id) if run_id else None,
+        )
+    except ExposureDataError as exc:
+        raise HTTPException(502, str(exc)) from exc
