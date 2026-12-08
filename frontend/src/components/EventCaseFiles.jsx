@@ -1,8 +1,34 @@
 import {useEffect,useRef,useState} from "react";
 import {addNote,addPhoto,caseRegister,fieldNotes,fieldPhotos,openCase,photoUrl} from "../services/caseFileService";
+import {caseReportCandidates,downloadCaseReport} from "../services/caseReportService";
+import {sourceName,utc} from "../utils/caseReport/data.mjs";
+import {ha} from "../utils/propertyExposure.mjs";
 import Icon from "./Icon";
 const date = value => new Date(value).toLocaleString("ro-RO",{dateStyle:"medium",timeStyle:"short",timeZone:"Europe/Bucharest"});
-function Detail({file}) {
+function ReportPanel({event,file,disabled}) {
+    const [data,setData]=useState(null),[selected,setSelected]=useState("");
+    const [status,setStatus]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);
+    async function run(fn,label) {
+        setBusy(true);setError("");setStatus(label);
+        try {await fn();} catch(e){setError(e.message);} finally{setBusy(false);setStatus("");}
+    }
+    const prepare=()=>run(async()=>{const result=await caseReportCandidates(event,file);setData(result);setSelected(result.defaultKey);},"Se analizează observațiile…");
+    const download=()=>run(()=>downloadCaseReport({event,file,...data,selectedKey:selected,onProgress:setStatus}),"Se pregătește raportul…");
+    return <div className="case-report">
+        <div className="field-section-title"><h4>Raport PDF</h4></div>
+        {!data ? <button className="btn btn-secondary btn-sm" disabled={busy || disabled} onClick={prepare}><Icon name="chart" size={16}/>Pregătește raportul</button> : <>
+            {data.candidates.length ? <label className="field">Observație în timpul inundației<select disabled={busy} value={selected} onChange={e=>setSelected(e.target.value)}>
+                {data.candidates.map((c,i)=><option key={c.pair.key} value={c.pair.key}>
+                    {[sourceName(c.pair.source),utc(c.pair.acquired_at),c.error ? "straturi indisponibile" : c.result.status,
+                        c.result?.wetHa>0 && "apă "+ha(c.result.wetHa),i===0 && "recomandat"].filter(Boolean).join(" · ")}</option>)}
+            </select></label> : <p className="field-empty">Nu există observații procesate. Raportul va arăta ce date lipsesc.</p>}
+            <button className="btn btn-sm" disabled={busy} onClick={download}><Icon name="arrowRight" size={16}/>Descarcă raportul PDF</button></>}
+        {status && <p role="status">{status}</p>}
+        {error && <p role="alert">{error}</p>}
+    </div>;
+}
+
+function Detail({event,file}) {
     const [editor,setEditor]=useState(null);
     const [notes,setNotes]=useState([]),[photos,setPhotos]=useState([]);
     const [body,setBody]=useState(""),[image,setImage]=useState(null),[preview,setPreview]=useState(null);
@@ -43,6 +69,7 @@ function Detail({file}) {
         <h3>{file.client_properties?.name}</h3>
         <dl className="folder-meta"><div><dt>Client</dt><dd>{file.client_properties?.company_clients?.name}</dd></div>
             <div><dt>Localitate</dt><dd>{file.client_properties?.locality}</dd></div></dl>
+        <ReportPanel event={event} file={file} disabled={busy}/>
         {error && <p role="alert">{error} <button type="button" onClick={()=>{setError("");setRevision(n=>n+1);}}>Reîncarcă</button></p>}
         <div className="field-actions"><button className="btn btn-sm" aria-expanded={editor==="note"} disabled={busy}
             onClick={()=>setEditor(editor==="note"?null:"note")}><Icon name="edit" size={16}/>Notează observație</button>
@@ -105,6 +132,6 @@ export default function EventCaseFiles({event}) {
             {data.files.length>0 && <nav aria-label="Dosare deschise">{data.files.map(f=>
                 <button aria-pressed={file?.id===f.id} key={f.id} onClick={()=>setActive(f.id)}>
                     <span>{f.client_properties?.company_clients?.name}<strong>{f.client_properties?.name}</strong></span><Icon name="arrowRight" size={17}/></button>)}</nav>}
-        </div>{file ? <Detail key={file.id} file={file}/> : <div className="case-placeholder"><Icon name="briefcase" size={32}/><p>Alege un dosar sau deschide unul pentru o proprietate din zonă.</p></div>}</div>}
+        </div>{file ? <Detail key={file.id} event={event} file={file}/> : <div className="case-placeholder"><Icon name="briefcase" size={32}/><p>Alege un dosar sau deschide unul pentru o proprietate din zonă.</p></div>}</div>}
     </section>;
 }

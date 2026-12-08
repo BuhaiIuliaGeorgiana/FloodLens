@@ -86,5 +86,6 @@ h1,.event-heading h1,.work-hero h1 {letter-spacing:-.05em;line-height:1.04}
 .index-new,.field-actions,.folder-meta{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}.folder-meta{gap:2rem}.field-actions,.field-section-title{margin:.8rem 0}
 .case-entry{padding:.6rem 0;border-top:1px solid var(--color-line)}.case-entry p{white-space:pre-wrap}.field-empty{color:var(--color-muted);font-size:.85rem}
 .case-detail img{max-height:28rem;object-fit:contain}
+.case-report{display:grid;gap:.6rem;justify-items:start;margin:.4rem 0 1rem}.case-report .field{width:100%}
 @media(max-width:730px){.work-columns,.case-layout{grid-template-columns:1fr}.observation-map .om-body{grid-template-columns:1fr;grid-template-areas:"map" "panel"}.observation-map .om-controls{border-left:0;max-height:none}.observation-map .om-leaflet{height:clamp(320px,52vh,480px)}.observation-map .om-head{flex-direction:row;align-items:center}.event-heading{flex-wrap:wrap}.register-head{align-items:end}}
 .map-swatch{display:inline-block;width:.8rem;height:.8rem;flex:none;margin-top:.24rem;border:1px solid #718a97;border-radius:2px}
