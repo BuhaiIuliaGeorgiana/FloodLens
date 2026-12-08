@@ -13,6 +13,7 @@ const fields = [
     ["name", "Denumire", 200, true], ["country", "Țară", 100, true], ["county", "Județ", 100],
     ["locality", "Localitate", 150, true], ["street", "Stradă", 200],
     ["street_number", "Număr", 30], ["address_details", "Detalii adresă", 500],
+    ["cadastral_id", "ID cadastral", 100],
 ];
 const types = { house: "Casă", apartment: "Apartament", commercial: "Spațiu comercial", land: "Teren", other: "Altele" };
 
@@ -104,6 +105,11 @@ export default function PropertyEditor({ companyId, client, rows, companyPropert
             return;
         }
         const values = Object.fromEntries(fields.map(([key]) => [key, editing[key]?.trim() || null]));
+        values.area_ha = editing.area_ha === "" || editing.area_ha == null ? null : Number(editing.area_ha);
+        if (values.area_ha !== null && (!Number.isFinite(values.area_ha) || values.area_ha < 0 || values.area_ha > 1_000_000_000)) {
+            setError("Suprafața trebuie să fie un număr între 0 și 1.000.000.000 ha.");
+            return;
+        }
         action(async () => {
             await saveProperty(companyId, client.id, editing.id, { ...values, property_type: editing.property_type, boundary_geojson: boundary, latitude: boundary?.coordinates[0][0][1] ?? latitude, longitude: boundary?.coordinates[0][0][0] ?? longitude });
             setEditing(null);
@@ -150,6 +156,8 @@ export default function PropertyEditor({ companyId, client, rows, companyPropert
                 <label className="field">Tip<select value={editing.property_type} onChange={e => setEditing({ ...editing, property_type: e.target.value })}>
                     {Object.entries(types).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </select></label>
+                <label className="field">Suprafață (ha)<input type="number" min="0" step="any" value={editing.area_ha ?? ""}
+                    onChange={e => setEditing({ ...editing, area_ha: e.target.value })}/></label>
                 {!parcelMode && [["latitude", "Latitudine", 90], ["longitude", "Longitudine", 180]].map(([key, label, max]) =>
                     <label className="field" key={key}>{label}<input type="number" step="any" min={-max} max={max}
                         value={editing[key] ?? ""} onChange={e => setEditing({ ...editing, [key]: e.target.value })}/></label>)}

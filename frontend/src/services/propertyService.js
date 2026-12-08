@@ -17,6 +17,9 @@ export function saveProperty(companyId, clientId, id, values) {
     return readResult(query.select().single());
 }
 
+export const addProperties = (companyId, properties) => readResult(supabase.from("client_properties")
+    .insert(properties.map(property => ({ ...property, company_id: companyId }))).select());
+
 export const removeProperty = (companyId, id) => readResult(supabase.from("client_properties")
     .delete().eq("company_id", companyId).eq("id", id).select("id").single());
 
