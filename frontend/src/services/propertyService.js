@@ -1,4 +1,5 @@
 import { supabase } from "../config/supabase";
+import { polygonsOf } from "../utils/propertyExposure.mjs";
 
 export async function readResult(request) {
     const { data, error } = await request;
@@ -22,4 +23,11 @@ export const removeProperty = (companyId, id) => readResult(supabase.from("clien
 export function addressOf(property) {
     return [[property.street, property.street_number].filter(Boolean).join(" "),
         property.address_details, property.locality, property.county, property.country].filter(Boolean).join(", ");
+}
+
+export async function loadLayerPolygons(layer, signal) {
+    const { data } = supabase.storage.from("public-demo-layers").getPublicUrl(layer.storage_path);
+    const response = await fetch(data.publicUrl, { signal });
+    if (!response.ok) throw new Error("Stratul nu a putut fi încărcat.");
+    return polygonsOf(await response.json());
 }

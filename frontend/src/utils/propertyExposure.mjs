@@ -74,3 +74,14 @@ export function observationPairs(layers) {
     return [...groups.values()].filter(row => row.parts.flood_extent?.length === 1 && row.parts.valid_coverage?.length === 1)
         .sort((a, b) => b.acquired_at.localeCompare(a.acquired_at));
 }
+
+export function dailySearchExposure(property, daily) {
+    if (!property || !daily?.observations?.length) return {status: "no_data"};
+    try {
+        const result = assessProperty(property, daily.coverage, daily.flood);
+        const statuses = {"Potențial afectată":"affected", "Fără detecție":"not_affected"};
+        return {status: statuses[result.status] ?? "no_data", flooded_ha: result.wetHa, analysed_ha: result.validHa};
+    } catch {
+        return {status: "no_data"};
+    }
+}

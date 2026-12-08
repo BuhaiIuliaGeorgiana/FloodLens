@@ -1,16 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { supabase } from "../config/supabase";
-import { addressOf, listProperties } from "../services/propertyService";
+import { addressOf, listProperties, loadLayerPolygons as loadLayer } from "../services/propertyService";
 import { downloadReport, listReports, REPORT_LABELS, saveReport } from "../services/reportService";
 import { utcDay } from "../utils/observationMap.mjs";
-import { assessProperty, observationPairs, polygonsOf } from "../utils/propertyExposure.mjs";
-
-async function loadLayer(layer, signal) {
-    const { data } = supabase.storage.from("public-demo-layers").getPublicUrl(layer.storage_path);
-    const response = await fetch(data.publicUrl, { signal });
-    if (!response.ok) throw new Error("Stratul nu a putut fi încărcat.");
-    return polygonsOf(await response.json());
-}
+import { assessProperty, observationPairs } from "../utils/propertyExposure.mjs";
 
 const categories = ["Potențial afectată", "Fără detecție", "Date insuficiente", "Localizare de verificat"];
 const formatDate = value => new Date(value).toLocaleString("ro-RO", { timeZone: "UTC" }) + " UTC";

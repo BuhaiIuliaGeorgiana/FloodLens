@@ -1,4 +1,5 @@
 import EventCaseFiles from "../components/EventCaseFiles";
+import {SelectedPropertyContext} from "../context/SelectedPropertyContext";
 import { layerLabel, periodLabel } from "../utils/sentinelLabels";
 import { ProductFile } from "../components/SentinelMapLayer";
 import FloodHistory from "../components/FloodHistory";
@@ -31,6 +32,7 @@ function EventPage({ slug, processingError }){
     const [revision, setRevision] = useState(0);
     const [mapDate, setMapDate] = useState(null);
     const [propertyMarkers, setPropertyMarkers] = useState(null);
+    const [selectedProperty, setSelectedProperty] = useState(null);
     const [loadedEvent,setEvent] = useState(null);
     const [loading,setLoading] = useState(true);
     const [error,setError] = useState("");
@@ -142,6 +144,7 @@ function EventPage({ slug, processingError }){
     const place = [event.locality, event.county].filter(Boolean).join(", ");
 
     return(
+        <SelectedPropertyContext.Provider value={{selectedProperty, setSelectedProperty}}>
         <>
             <Link to="/" className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted no-underline hover:text-deep-teal"><Icon name="arrowLeft" className="size-4"/>Înapoi</Link>
 
@@ -184,6 +187,7 @@ function EventPage({ slug, processingError }){
                 {mapView === "layers" ? (
                     <ObservationMap onDay={setMapDate} event={event} run={shown} key={`layers-${shown?.id ?? event.id}`}
                         properties={event.visibility === "private" && membership?.company_id === event.company_id && membership?.profile_complete && propertyMarkers?.eventId === event.id ? propertyMarkers.rows : []}
+                        propertySearchEnabled={Boolean(event.visibility === "private" && event.company_id && companyAccess)}
                         roadsLayer={roadsLayer}
                         emsLayers={emsLayers}
                         roadAnalysisLayers={roadAnalysisLayers}
@@ -259,6 +263,7 @@ function EventPage({ slug, processingError }){
                 </section>
             </div>
         </>
+        </SelectedPropertyContext.Provider>
     );
 }
 
