@@ -4,6 +4,7 @@ import { isSimpleMapItem, layerGroups, mapLayerGroup } from "../utils/mapLayers.
 import { Fragment, useContext, useMemo, useState, useEffect } from "react";
 import { layerLabel } from "../utils/sentinelLabels";
 import { CircleMarker, Pane, Popup, useMap } from "react-leaflet";
+import { dailySearchExposure } from "../utils/propertyExposure.mjs";
 import { addressOf } from "../services/propertyService";
 import {
     MapContainer,
@@ -164,7 +165,15 @@ function EventMap({
     const setSelectedProperty = selection?.setSelectedProperty;
     const searchKey = JSON.stringify([searchText.trim(), mapDay, runId]);
     const currentSearch = searchState.key === searchKey ? searchState : null;
-    const searchResults = currentSearch?.results ?? EMPTY_SEARCH_RESULTS;
+    const searchResults = useMemo(() => {
+        const results = currentSearch?.results ?? EMPTY_SEARCH_RESULTS;
+        if (mapDay === "all" || !results.length) return results;
+        const byId = new Map(properties.map(row => [row.id, row]));
+        return results.map(group => ({...group, properties: group.properties.map(property => {
+            const row = byId.get(property.id);
+            return {...property, exposure: dailySearchExposure(row, daily)};
+        })}));
+    }, [currentSearch, mapDay, properties, daily]);
     const searchLoading = Boolean(searchText.trim()) && (currentSearch?.loading ?? true);
     const searchError = currentSearch?.error ?? "";
 
@@ -349,9 +358,8 @@ function EventMap({
     const simple = Boolean(daily?.observations) && !advanced;
     const rgb = items.find(item => item.rgb && item.id === photo);
     const photoOnly = !simple && Boolean(rgb);
-    const firstFlood = sortLayers(items.filter(item => item.type === "flood_extent"))[0];
     const visible = item => simple ? isSimpleMapItem(item) && (choices[item.id] ?? true) : photoOnly ? item.id === rgb.id || item.id === "aoi" :
-        choices[item.id] ?? item.initial ?? (automaticIds ? automaticIds.includes(item.id) : item.id === firstFlood?.id);
+        choices[item.id] ?? item.initial ?? (automaticIds?.includes(item.id) ?? false);
 
 
     return(

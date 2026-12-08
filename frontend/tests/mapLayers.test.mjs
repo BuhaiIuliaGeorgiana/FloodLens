@@ -56,3 +56,36 @@ test('depth label shows the mask satellite and the UTC acquisition down to the s
     assert.equal(layerLabel({source:'water_depth', layer_type:'water_depth', mask_source:'sentinel2',
         acquired_at:'2024-09-16T12:17:44+03:00'}), 'Adâncimea apei (m) · Sentinel-2 · 2024-09-16 09:17:44 UTC');
 });
+
+test('daily flood selection includes radar and optical masks and honours exclusions', async () => {
+    const {selectedFloodLayer} = await import('../src/utils/mapLayers.mjs');
+    const radar = {source:'sentinel1', observation_id:'radar', layer_type:'flood_extent'};
+    const optical = {source:'sentinel2', observation_id:'scene16__baseline', layer_type:'flood_extent'};
+    const preview = {...optical, observation_id:'scene16', layer_type:'flood_mask'};
+    const observations = [radar, optical];
+    assert.ok(selectedFloodLayer(radar, observations, observations));
+    assert.ok(selectedFloodLayer(preview, observations, observations));
+    assert.equal(selectedFloodLayer(preview, observations, [radar]), false);
+    assert.equal(selectedFloodLayer(radar, observations, []), false);
+    assert.ok(selectedFloodLayer(preview, [], []));
+    assert.equal(selectedFloodLayer({...preview,layer_type:'ndwi'}, [], []), false);
+});
+
+test('dated road exposure is limited to the UTC day displayed', async () => {
+    const {dailyRoadLayers} = await import('../src/utils/mapLayers.mjs');
+    const types = ['road_affected'];
+    const layers = ['2024-09-14','2024-09-18'].map(day => ({acquired_at:day,layer_type:types[0]}));
+    assert.deepEqual(dailyRoadLayers(layers, types, '2024-09-14'), [layers[0]]);
+    assert.deepEqual(dailyRoadLayers(layers, types, '2024-09-16'), []);
+    assert.deepEqual(dailyRoadLayers(layers, types, 'all'), [layers[1]]);
+});
+
+test('search follows the displayed water when an observation is excluded', async () => {
+    const {dailySearchExposure} = await import('../src/utils/propertyExposure.mjs');
+    const property = {location_verified:true, longitude:27.5, latitude:45.5};
+    const coverage = [[[[27,45],[28,45],[28,46],[27,46],[27,45]]]];
+    const selected = {observations:[{},{}], coverage, flood:coverage};
+    assert.equal(dailySearchExposure(property, selected).status, 'affected');
+    assert.equal(dailySearchExposure(property, {...selected, observations:[{}], flood:[]}).status, 'not_affected');
+    assert.equal(dailySearchExposure(property, null).status, 'no_data');
+});

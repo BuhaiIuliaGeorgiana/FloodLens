@@ -1,3 +1,29 @@
+import {utcDay} from "./observationMap.mjs";
+
+export function isFloodDetection(layer) {
+    const source = String(layer.source ?? "").toLowerCase().replace(/[-_ ]/g, "");
+    return ["sentinel1", "sentinel2"].includes(source) &&
+        ["flood_extent", "flood_extent_geojson", "flood_mask"].includes(layer.layer_type);
+}
+
+export function selectedFloodLayer(layer, observations, included) {
+    if (!isFloodDetection(layer)) return false;
+    if (!observations.length) return true;
+    const matches = observation => {
+        const normalize = value => String(value ?? "").toLowerCase().replace(/[-_ ]/g, "");
+        if (normalize(layer.source) !== normalize(observation.source)) return false;
+        if (layer.run_id && observation.run_id && layer.run_id !== observation.run_id) return false;
+        if (!layer.observation_id) return Date.parse(layer.acquired_at) === Date.parse(observation.acquired_at);
+        return layer.observation_id === observation.observation_id ||
+            layer.observation_id === observation.observation_id.split("__")[0];
+    };
+    return included.some(matches);
+}
+
+export function dailyRoadLayers(layers, types, day) {
+    return latestLayersByType(day === "all" ? layers : layers.filter(l => utcDay(l.acquired_at) === day), types);
+}
+
 const fileName = layer => (layer.storage_path ?? "").split("/").pop();
 
 // Fiecare reprocesare salvează din nou aceleași previzualizări; păstrăm doar cea mai recentă rulare.
