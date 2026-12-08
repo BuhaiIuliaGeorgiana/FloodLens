@@ -29,6 +29,11 @@ export function latestLayersByType(layers, types) {
         .filter(Boolean);
 }
 
+export function isSimpleMapItem(item) {
+    return item.id === "aoi" || item.id.startsWith("daily-") || item.id.startsWith("road-analysis:") ||
+        item.group === "infrastructure";
+}
+
 export const layerGroups = {
     flood: ["Inundație", "Extinderea și măștile arată detecțiile potențiale. Acoperirea validă delimitează zona analizată."],
     depth: ["Adâncimea apei", "Estimare experimentală în metri; culorile sunt saturate la 3 m."],

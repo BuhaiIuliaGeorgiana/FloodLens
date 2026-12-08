@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {latestImageLayers, latestLayersByType} from '../src/utils/mapLayers.mjs';
+import {isSimpleMapItem, latestImageLayers, latestLayersByType} from '../src/utils/mapLayers.mjs';
 import {layerLabel} from '../src/utils/sentinelLabels.js';
 
 const radar = (run, created_at) => ({id: `${run}-vv`, source: 'sentinel1', layer_type: 'satellite_image', period: 'during',
@@ -29,6 +29,15 @@ test('road layers use latest acquisition date and run creation date when acquisi
   latestLayersByType(rows, ['road_segments', 'road_affected', 'road_nodata']).map(row => row.id),
   ['segments-new', 'affected-new']
  );
+});
+
+test('infrastructure layers remain toggleable in simple daily map mode', () => {
+ assert.equal(isSimpleMapItem({id:'road-analysis:segments'}), true);
+ assert.equal(isSimpleMapItem({id:'road-analysis:affected'}), true);
+ assert.equal(isSimpleMapItem({id:'road-analysis:nodata'}), true);
+ assert.equal(isSimpleMapItem({id:'roads', group:'infrastructure'}), true);
+ assert.equal(isSimpleMapItem({id:'product:osm-buildings', group:'infrastructure'}), true);
+ assert.equal(isSimpleMapItem({id:'product:flood'}), false);
 });
 
 test('indices, ESA reference and OSM exposure are grouped by their data', async () => {
