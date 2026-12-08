@@ -104,3 +104,22 @@ test("The default-choice reason never claims water that was not detected", () =>
     assert.match(choiceReason({isDefault:true, result:{status:"Potențial afectată"}}), /cea mai multă apă/);
     assert.equal(choiceReason({isDefault:false, result:{status:"Potențial afectată"}}), "aleasă manual");
 });
+
+test("S2 report uses only the selected acquisition for imagery and captions", () => {
+    const chosen = pair("scene16__baseline", "2024-09-16T09:00:00Z", {source:"sentinel2"});
+    const other = {layer_type:"satellite_image", source:"sentinel2", period:"during", run_id:"run",
+        status:"available", storage_path:"18.png", bounds:[27,45,28,46],
+        observation_id:"scene18", acquired_at:"2024-09-18T09:00:00Z"};
+    const event = {event_layers:[other], pipeline_runs:[{id:"run", source_details:{sentinel2:{
+        scenes:{during:{id:"scene18"}, before:{id:"another-baseline"}}
+    }}}]};
+    const missing = pickImagery(event, chosen);
+    assert.equal(missing.during, null);
+    assert.equal(missing.duringScene.id, "scene16");
+    assert.equal(missing.beforeScene.id, "baseline");
+    event.event_layers.push({...other, observation_id:null, acquired_at:null});
+    assert.equal(pickImagery(event, chosen).during, null);
+    const exact = {...other, observation_id:"scene16", acquired_at:chosen.acquired_at, storage_path:"16.png"};
+    event.event_layers.push(exact);
+    assert.equal(pickImagery(event, chosen).during, exact);
+});

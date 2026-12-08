@@ -70,28 +70,40 @@ const usable = layer => layer?.storage_path && layer.bounds && layer.status === 
 export function pickImagery(event, pair) {
     const layers = (event.event_layers ?? []).filter(l => l.layer_type === "satellite_image" && usable(l));
     const run = (event.pipeline_runs ?? []).find(r => r.id === pair?.run_id);
-    const before = layers.filter(l => l.period === "before" && (!pair || l.run_id === pair.run_id))
+    const isS2 = pair && sourceKey(pair.source) === "sentinel2";
+    const [scene, baseline] = isS2 ? pair.observation_id.split("__") : [];
+    const scenes = sceneDetails(run, pair, scene, baseline);
+    const candidates = layers.filter(l => !pair || (l.run_id === pair.run_id && sourceKey(l.source) === sourceKey(pair.source)));
+    const before = candidates.filter(l => l.period === "before" && (!isS2 ||
+        matchesScene(l, baseline, scenes.beforeScene?.date_utc)))
         .sort((a, b) => String(b.acquired_at).localeCompare(String(a.acquired_at)))[0] ?? null;
     let during = null;
-    if (pair && sourceKey(pair.source) === "sentinel2") {
-        const scene = pair.observation_id.split("__")[0];
+    if (isS2) {
         const product = (run?.sentinel_products ?? []).find(p => p.layer_type === "true_colour" && p.observation_id === scene && p.preview_path && p.bounds);
         during = product ? {...product, storage_path: product.preview_path, privateProduct: true}
-            : layers.find(l => l.run_id === pair.run_id && sourceKey(l.source) === "sentinel2" && l.period !== "before") ?? null;
+            : candidates.find(l => l.period !== "before" && matchesScene(l, scene, pair.acquired_at, pair.observation_id)) ?? null;
     } else if (pair) {
-        during = layers.find(l => l.run_id === pair.run_id && l.observation_id === pair.observation_id && l.period !== "before") ?? null;
+        during = candidates.find(l => l.observation_id === pair.observation_id && l.period !== "before") ?? null;
     }
-    return {before, during, ...sceneDetails(run, pair)};
+    return {before, during, ...scenes};
 }
 
-function sceneDetails(run, pair) {
+function matchesScene(layer, id, acquiredAt, pairId) {
+    if (!id) return false;
+    const sameTime = Date.parse(layer.acquired_at) === Date.parse(acquiredAt);
+    if (!layer.observation_id) return sameTime;
+    return (layer.observation_id === id || layer.observation_id === pairId) &&
+        (!layer.acquired_at || !acquiredAt || sameTime);
+}
+
+function sceneDetails(run, pair, scene, baseline) {
     const details = run?.source_details ?? {};
     const s2 = details.sentinel2?.scenes ?? {};
     const s1 = (details.sentinel1?.observations ?? []).find(o => o.observation_id === pair?.observation_id);
     const isS2 = pair && sourceKey(pair.source) === "sentinel2";
     return {
-        beforeScene: isS2 ? s2.before ?? null : s1?.baseline_scene_ids?.length ? {ids: s1.baseline_scene_ids} : null,
-        duringScene: isS2 ? s2.during ?? null : s1 ? {ids: s1.scene_ids?.length ? s1.scene_ids : [pair.observation_id], valid_coverage_pct: s1.valid_coverage_pct} : null,
+        beforeScene: isS2 ? (s2.before?.id === baseline && baseline ? s2.before : baseline ? {id:baseline} : null) : s1?.baseline_scene_ids?.length ? {ids: s1.baseline_scene_ids} : null,
+        duringScene: isS2 ? (s2.during?.id === scene ? s2.during : {id:scene, date_utc:pair.acquired_at}) : s1 ? {ids: s1.scene_ids?.length ? s1.scene_ids : [pair.observation_id], valid_coverage_pct: s1.valid_coverage_pct} : null,
     };
 }
 
