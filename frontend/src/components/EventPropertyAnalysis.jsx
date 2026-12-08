@@ -2,7 +2,19 @@ import { useEffect, useMemo, useState } from "react";
 import { addressOf, listProperties, loadLayerPolygons as loadLayer } from "../services/propertyService";
 import { downloadReport, listReports, REPORT_LABELS, saveReport } from "../services/reportService";
 import { utcDay } from "../utils/observationMap.mjs";
+<<<<<<< Updated upstream
 import { assessProperty, observationPairs } from "../utils/propertyExposure.mjs";
+=======
+import { assessProperty, observationPairs, polygonsOf } from "../utils/propertyExposure.mjs";
+import PortfolioExportMenu from "./PortfolioExportMenu";
+
+async function loadLayer(layer, signal) {
+    const { data } = supabase.storage.from("public-demo-layers").getPublicUrl(layer.storage_path);
+    const response = await fetch(data.publicUrl, { signal });
+    if (!response.ok) throw new Error("Stratul nu a putut fi încărcat.");
+    return polygonsOf(await response.json());
+}
+>>>>>>> Stashed changes
 
 const categories = ["Potențial afectată", "Fără detecție", "Date insuficiente", "Localizare de verificat"];
 const formatDate = value => new Date(value).toLocaleString("ro-RO", { timeZone: "UTC" }) + " UTC";
@@ -25,9 +37,19 @@ export default function EventPropertyAnalysis({ event, day = "all", daily, onMar
 
     useEffect(() => {
         let ignore = false;
-        listProperties(event.company_id).then(value => { if (!ignore) setProperties(value); })
+        const reloadProperties = () => listProperties(event.company_id).then(value => {
+            if (!ignore) setProperties(value);
+        })
             .catch(err => { if (!ignore) setError(err.message); });
-        return () => { ignore = true; };
+        const onPortfolioUpdated = update => {
+            if (update.detail?.companyId === event.company_id) reloadProperties();
+        };
+        reloadProperties();
+        window.addEventListener("floodlens:portfolio-updated", onPortfolioUpdated);
+        return () => {
+            ignore = true;
+            window.removeEventListener("floodlens:portfolio-updated", onPortfolioUpdated);
+        };
     }, [event]);
 
     // Reîncărcăm fișierele și când alte analize ale evenimentului salvează un raport.
@@ -132,6 +154,7 @@ export default function EventPropertyAnalysis({ event, day = "all", daily, onMar
                         {!row.company_clients?.email && !row.company_clients?.phone && "Contact neînregistrat"}</div></td></tr>)}</tbody>
                 </table></div>
                 <button className="btn justify-self-start" disabled={busy || !visible.length} onClick={exportAnalysis}>Salvează și descarcă Excel</button>
+                <PortfolioExportMenu properties={rows}/>
             </>}
         </section>
         <section className="card grid gap-3">
