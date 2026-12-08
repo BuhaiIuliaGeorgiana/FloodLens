@@ -33,7 +33,7 @@ export default function ObservationMap({event, run, onDay, emsLayers, imageLayer
     const view = useMemo(() => {
         const include = l => day === "all" || utcDay(l.acquired_at) === day || staticLayer(l);
         return {imageLayers:imageLayers.filter(include), mapProducts:mapProducts.filter(include),
-            emsLayers:ems.filter(include), roadAnalysisLayers:latestLayersByType(roadAnalysisLayers.filter(include),roadTypes)};
+            emsLayers:ems.filter(include), roadAnalysisLayers:latestLayersByType(roadAnalysisLayers,roadTypes)};
     }, [day,imageLayers,mapProducts,ems,roadAnalysisLayers]);
     const obs = radar.filter(o => day === "all" || utcDay(o.acquired_at) === day);
     const counts = ["sentinel1","sentinel2"].map(source => {
@@ -60,7 +60,8 @@ export default function ObservationMap({event, run, onDay, emsLayers, imageLayer
     return <section className="observation-map">
         <header className="om-head"><div><h2>Harta inundației</h2><p>{[event.locality,event.county].filter(Boolean).join(", ")}</p></div>
         {daily?.observations && <div className="water-total"><strong>{daily.wetHa.toLocaleString("ro-RO",{maximumFractionDigits:2})} <small>ha</small></strong><span>Apă detectată în selecție</span></div>}</header>
-        <EventMap key={day} daily={daily} dateControls={dateControls} automaticIds={day === "all" ? undefined : []} {...props} {...view} aoi={event.aoi_geojson}/>
+        <EventMap key={day} daily={daily} dateControls={dateControls} automaticIds={day === "all" ? undefined : []}
+            eventId={event.id} mapDay={day} runId={run?.id} {...props} {...view} aoi={event.aoi_geojson}/>
         <details className="daily-sources"><summary>Surse și calitatea datelor</summary>
         <div className="om-observations" aria-live="polite">
             {["Sentinel-1 · Radar","Sentinel-2 · Optic"].map((name,i) => <div key={name}>

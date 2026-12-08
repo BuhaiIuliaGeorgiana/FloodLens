@@ -1,11 +1,10 @@
 import {naturalColour, sortLayers, utcDay} from "../utils/observationMap.mjs";
 import SentinelMapLayer from "./SentinelMapLayer";
-import { layerGroups, mapLayerGroup } from "../utils/mapLayers.mjs";
-import { Fragment } from "react";
+import { isSimpleMapItem, layerGroups, mapLayerGroup } from "../utils/mapLayers.mjs";
+import { Fragment, useContext, useMemo, useState, useEffect } from "react";
 import { layerLabel } from "../utils/sentinelLabels";
-import { CircleMarker, Pane, Popup } from "react-leaflet";
+import { CircleMarker, Pane, Popup, useMap } from "react-leaflet";
 import { addressOf } from "../services/propertyService";
-import { useState, useEffect } from "react";
 import {
     MapContainer,
     TileLayer,
@@ -15,6 +14,8 @@ import {
 
 import { supabase } from "../config/supabase";
 import { polygonLeafletBounds } from "../utils/geo";
+import { searchEventProperties } from "../services/pipelineService";
+import { SelectedPropertyContext } from "../context/SelectedPropertyContext";
 import "leaflet/dist/leaflet.css";
 
 // Used only when an event has no zone saved
@@ -22,6 +23,7 @@ const DEFAULT_BOUNDS = [[43.6, 20.2], [48.3, 29.7]];
 
 // One color per EMS date, from the earliest to the latest
 const EMS_COLORS = ["#f4a261", "#d62828", "#6a0dad", "#2a9d8f"];
+const EMPTY_SEARCH_RESULTS = [];
 
 // Download a GeoJSON file from Supabase Storage
 async function loadGeoJson(layer){
@@ -121,13 +123,107 @@ function bindRoadPopup(feature, leafletLayer, segmentPropertiesById){
     leafletLayer.bindPopup(popup);
 }
 
-function EventMap({ dateControls, daily, automaticIds, aoi, roadsLayer, emsLayers, roadAnalysisLayers = [], imageLayers = [], mapProducts = [], properties = [] }){
+function SelectedPropertyViewport({property}) {
+    const map = useMap();
+    useEffect(() => {
+        if (!property?.bbox || property.bbox.length !== 4) return;
+        const [west, south, east, north] = property.bbox;
+        if (![west, south, east, north].every(Number.isFinite)) return;
+        if (west === east && south === north) {
+            map.setView([south, west], 16);
+        } else {
+            map.fitBounds([[south, west], [north, east]], {padding: [32, 32], maxZoom: 16});
+        }
+    }, [map, property?.id, property?.bbox]);
+    return null;
+}
+
+const exposureStatus = {
+    affected: ["Potențial afectată", "badge-danger"],
+    not_affected: ["Fără detecție", "badge-success"],
+    no_data: ["Date insuficiente", "badge-warning"],
+};
+
+function EventMap({
+    dateControls, daily, automaticIds, aoi, roadsLayer, emsLayers, roadAnalysisLayers = [],
+    imageLayers = [], mapProducts = [], properties = [], eventId, propertySearchEnabled = false,
+    mapDay = "all", runId,
+}){
     const [productError,setProductError] = useState("");
     const [roads,setRoads] = useState(null);
     const [floods,setFloods] = useState([]);
     const [roadAnalysis,setRoadAnalysis] = useState([]);
     const [loading,setLoading] = useState(true);
     const [error,setError] = useState("");
+    const [searchText,setSearchText] = useState("");
+    const [searchState,setSearchState] = useState({key: null, results: [], loading: false, error: ""});
+    const [searchOpen,setSearchOpen] = useState(false);
+    const [activeResult,setActiveResult] = useState(-1);
+    const selection = useContext(SelectedPropertyContext);
+    const selectedProperty = selection?.selectedProperty ?? null;
+    const setSelectedProperty = selection?.setSelectedProperty;
+    const searchKey = JSON.stringify([searchText.trim(), mapDay, runId]);
+    const currentSearch = searchState.key === searchKey ? searchState : null;
+    const searchResults = currentSearch?.results ?? EMPTY_SEARCH_RESULTS;
+    const searchLoading = Boolean(searchText.trim()) && (currentSearch?.loading ?? true);
+    const searchError = currentSearch?.error ?? "";
+
+    const flatResults = useMemo(() => searchResults.flatMap(group =>
+        group.properties.map(property => ({...property, client: group.client}))
+    ), [searchResults]);
+
+    useEffect(() => {
+        if (!propertySearchEnabled || !eventId || !searchText.trim()) {
+            return undefined;
+        }
+        const controller = new AbortController();
+        const query = searchText.trim();
+        const timer = setTimeout(() => {
+            setSearchState({key: searchKey, results: [], loading: true, error: ""});
+            searchEventProperties(eventId, {query, day: mapDay, runId, signal: controller.signal})
+                .then(data => {
+                    if (!controller.signal.aborted) {
+                        setSearchState({key: searchKey, results: data.results ?? [], loading: false, error: ""});
+                        setSearchOpen(true);
+                        setActiveResult(-1);
+                    }
+                })
+                .catch(err => {
+                    if (!controller.signal.aborted) {
+                        setSearchState({key: searchKey, results: [], loading: false, error: err.message});
+                    }
+                });
+        }, 300);
+        return () => {
+            clearTimeout(timer);
+            controller.abort();
+        };
+    }, [eventId, mapDay, propertySearchEnabled, runId, searchKey, searchText]);
+
+    function selectSearchResult(property) {
+        setSelectedProperty?.(property);
+        setSearchOpen(false);
+    }
+
+    function handleSearchKeyDown(event) {
+        if (event.key === "Escape") {
+            setSearchOpen(false);
+            return;
+        }
+        if (!flatResults.length) return;
+        if (event.key === "ArrowDown") {
+            event.preventDefault();
+            setSearchOpen(true);
+            setActiveResult(index => (index + 1) % flatResults.length);
+        } else if (event.key === "ArrowUp") {
+            event.preventDefault();
+            setSearchOpen(true);
+            setActiveResult(index => index < 0 ? flatResults.length - 1 : (index - 1 + flatResults.length) % flatResults.length);
+        } else if (event.key === "Enter" && searchOpen && flatResults.length) {
+            event.preventDefault();
+            selectSearchResult(flatResults[activeResult] ?? flatResults[0]);
+        }
+    }
 
     useEffect(() => {
         let ignore = false;
@@ -254,7 +350,7 @@ function EventMap({ dateControls, daily, automaticIds, aoi, roadsLayer, emsLayer
     const rgb = items.find(item => item.rgb && item.id === photo);
     const photoOnly = !simple && Boolean(rgb);
     const firstFlood = sortLayers(items.filter(item => item.type === "flood_extent"))[0];
-    const visible = item => simple ? (item.id === "aoi" || item.id.startsWith("daily-")) && (choices[item.id] ?? true) : photoOnly ? item.id === rgb.id || item.id === "aoi" :
+    const visible = item => simple ? isSimpleMapItem(item) && (choices[item.id] ?? true) : photoOnly ? item.id === rgb.id || item.id === "aoi" :
         choices[item.id] ?? item.initial ?? (automaticIds ? automaticIds.includes(item.id) : item.id === firstFlood?.id);
 
 
@@ -272,11 +368,14 @@ function EventMap({ dateControls, daily, automaticIds, aoi, roadsLayer, emsLayer
             {loading && <p role="status">Se încarcă straturile hărții…</p>}
             {error && <p role="alert">{error}</p>}
             {productError && <p role="alert">{productError}</p>}
+            {!loading && !roadAnalysisLayers.length && <p role="status">
+                Analiza segmentelor de drum nu este disponibilă pentru rularea afișată.
+            </p>}
             <div className="om-groups" aria-label="Straturile hărții">
                 {Object.entries(layerGroups).map(([group,[title,legend]]) => {
-                    const rows = sortLayers(items.filter(item => item.group === group && (!simple || item.id === "aoi" || item.id.startsWith("daily-"))));
+                    const rows = sortLayers(items.filter(item => item.group === group && (!simple || isSimpleMapItem(item))));
                     if (!rows.length && (simple || group !== "depth")) return null;
-                    return <details key={group} open={group === "flood" ? true : undefined}>
+                    return <details key={group} open={group === "flood" || (simple && group === "infrastructure") ? true : undefined}>
                         <summary className="cursor-pointer font-semibold">{title}
                             <span>{rows.filter(visible).length}/{rows.length}</span>
                         </summary>
@@ -307,6 +406,58 @@ function EventMap({ dateControls, daily, automaticIds, aoi, roadsLayer, emsLayer
             </div>
             </aside><div className="om-canvas">
 
+            <div className="property-search">
+                <label htmlFor="event-property-search">Caută client sau adresă</label>
+                <input id="event-property-search" type="search" autoComplete="off" disabled={!propertySearchEnabled}
+                    role="combobox" aria-autocomplete="list" aria-expanded={searchOpen}
+                    aria-controls="event-property-search-results"
+                    aria-activedescendant={searchOpen && flatResults[activeResult]
+                        ? `event-property-search-option-${activeResult}` : undefined}
+                    placeholder="Nume client, stradă sau localitate"
+                    value={searchText}
+                    onFocus={() => { if (searchResults.length || searchLoading || searchError) setSearchOpen(true); }}
+                    onChange={event => {
+                        setSearchText(event.target.value);
+                        setSearchOpen(true);
+                        setActiveResult(-1);
+                    }}
+                    onKeyDown={handleSearchKeyDown}/>
+                {!propertySearchEnabled && <p className="property-search-note">
+                    Căutarea este disponibilă membrilor firmei cu acces la portofoliul acestui eveniment.
+                </p>}
+                {searchOpen && <div id="event-property-search-results" className="property-search-results"
+                    role="listbox" aria-label="Rezultatele căutării">
+                    {searchLoading && <p role="status">Se caută…</p>}
+                    {searchError && <p role="alert">{searchError}</p>}
+                    {!searchLoading && !searchError && searchText.trim() && !flatResults.length &&
+                        <p role="status">Nu există rezultate pentru această căutare.</p>}
+                    {!searchLoading && searchResults.map(group => <section key={group.client.id}
+                        aria-label={`Client ${group.client.name}`}>
+                        <h4>{group.client.name}</h4>
+                        {group.properties.map(property => {
+                            const index = flatResults.findIndex(item => item.id === property.id);
+                            const [statusText, statusClass] = exposureStatus[property.exposure?.status] ?? exposureStatus.no_data;
+                            return <button type="button" role="option" key={property.id}
+                                id={`event-property-search-option-${index}`}
+                                aria-selected={index === activeResult}
+                                className="property-search-option"
+                                onMouseEnter={() => setActiveResult(index)}
+                                onClick={() => selectSearchResult({...property, client: group.client})}>
+                                <span className="property-search-option-title">{property.label}</span>
+                                <span>{property.address || property.locality}</span>
+                                <span className={`badge ${statusClass}`}>{statusText}</span>
+                                {property.exposure?.flooded_ha != null && property.exposure?.analysed_ha != null &&
+                                    <span className="property-search-areas">
+                                        Inundată: {Number(property.exposure.flooded_ha).toLocaleString("ro-RO")} ha ·
+                                        analizată: {Number(property.exposure.analysed_ha).toLocaleString("ro-RO")} ha
+                                    </span>}
+                                {property.outside_event_area && <span className="property-search-note">În afara zonei evenimentului</span>}
+                                {property.approximate_location && <span className="property-search-note">Localizare aproximativă</span>}
+                            </button>;
+                        })}
+                    </section>)}
+                </div>}
+            </div>
             <MapContainer
                 bounds={polygonLeafletBounds(aoi) ?? DEFAULT_BOUNDS}
                 scrollWheelZoom={false}
@@ -320,19 +471,25 @@ function EventMap({ dateControls, daily, automaticIds, aoi, roadsLayer, emsLayer
                     }
                     url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                 />
+                <SelectedPropertyViewport property={selectedProperty}/>
 
                 <Pane name="floodlens-valid-coverage" style={{zIndex:390, pointerEvents:"none"}}>
                     {items.filter(item => item.type === "valid_coverage" && visible(item)).map(item => <Fragment key={item.id}>{item.view}</Fragment>)}
                 </Pane>
                 {items.filter(item => item.type !== "valid_coverage" && visible(item)).map(item => <Fragment key={item.id}>{item.view}</Fragment>)}
 
-                {!photoOnly && properties.filter(property => property.latitude != null && property.longitude != null).map(property => property.boundary_geojson ? (
-                    <GeoJSON key={property.id + JSON.stringify(property.boundary_geojson)} data={property.boundary_geojson} style={{color: "#614582", weight: 2, fillOpacity: 0.06}}>
+                {properties.filter(property => (!photoOnly || property.id === selectedProperty?.id) &&
+                    (property.boundary_geojson || (property.latitude != null && property.longitude != null))).map(property => property.boundary_geojson ? (
+                    <GeoJSON key={property.id + JSON.stringify(property.boundary_geojson)} data={property.boundary_geojson}
+                        style={property.id === selectedProperty?.id
+                            ? {color: "#d62828", weight: 4, fillOpacity: 0.2}
+                            : {color: "#614582", weight: 2, fillOpacity: 0.06}}>
                         <Popup><strong>{property.company_clients?.name} · {property.name}</strong><p>{property.status}</p><p>{property.reason}</p></Popup>
                     </GeoJSON>
                 ) : (
                     <CircleMarker key={property.id} center={[property.latitude, property.longitude]} radius={7}
-                        pathOptions={{ color: property.status === "Potențial afectată" ? "#b91c1c" : "#0f766e" }}>
+                        pathOptions={{ color: property.id === selectedProperty?.id ? "#d62828" :
+                            property.status === "Potențial afectată" ? "#b91c1c" : "#0f766e", weight: property.id === selectedProperty?.id ? 4 : 2 }}>
                         <Popup><strong>{property.company_clients?.name} · {property.name}</strong>
                             <p>{addressOf(property)}</p><p>{property.status}</p></Popup>
                     </CircleMarker>
