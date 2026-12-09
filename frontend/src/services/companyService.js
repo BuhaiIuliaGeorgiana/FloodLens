@@ -23,6 +23,9 @@ export const saveMemberProfile = (companyId,userId,profile) => unwrap(supabase.r
 export const getClients = (companyId) => unwrap(supabase.from("company_clients").select("id,name,email,phone").eq("company_id",companyId));
 export const addClient = (companyId, client) => unwrap(supabase.from("company_clients")
     .insert({company_id:companyId,name:client.name,email:client.email,phone:client.phone}).select("id").single());
+export const addClients = (companyId, clients) => unwrap(supabase.from("company_clients")
+    .insert(clients.map(client => ({company_id:companyId,name:client.name,email:client.email,phone:client.phone})))
+    .select("id,name,email,phone"));
 export const updateClient = (id, client) => unwrap(supabase.from("company_clients")
     .update({name:client.name,email:client.email,phone:client.phone}).eq("id",id).select("id").single());
 export const deleteClient = (id) => unwrap(supabase.from("company_clients").delete().eq("id",id).select("id").single());

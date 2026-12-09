@@ -1,11 +1,11 @@
 import PropertyEditor from "../components/PropertyEditor";
-import { listProperties, addressOf } from "../services/propertyService";
-import { downloadWorkbook } from "../services/reportService";
+import { listProperties } from "../services/propertyService";
 import { useEffect, useState } from "react";
 import { useCompany } from "../hooks/useCompany";
 import { getClients, addClient, updateClient, deleteClient } from "../services/companyService";
 import Icon from "../components/Icon";
 import PageHeader from "../components/PageHeader";
+import ImportExportModal from "../components/ImportExportModal";
 
 const emptyClient={name:"",email:"",phone:""};
 
@@ -39,6 +39,7 @@ function Clients({company,isAdmin}) {
     }, [company.id]);
     const [rows,setRows]=useState(null),[error,setError]=useState(""),[busy,setBusy]=useState(false);
     const [editing,setEditing]=useState(null),[revision,setRevision]=useState(0),[query,setQuery]=useState("");
+    const [portfolioModal,setPortfolioModal]=useState(false);
     useEffect(()=>{let ignore=false;
         getClients(company.id).then(data=>{if(!ignore)setRows(data);}).catch(err=>{if(!ignore)setError(err.message);});
         return ()=>{ignore=true;};
@@ -47,19 +48,10 @@ function Clients({company,isAdmin}) {
         try {await fn();setEditing(null);setRevision(n=>n+1);}catch(err){setError(err.code === "23503" ? "Șterge întâi proprietățile asociate acestui client." : err.message);}finally{setBusy(false);}}
     const save=client=>action(()=>client.id ? updateClient(client.id,client) : addClient(company.id,client));
     const remove=client=>{ if(window.confirm(`Ștergi clientul ${client.name}?`)) action(()=>deleteClient(client.id)); };
-    async function exportClients() {
-        try {
-            const records = rows.flatMap(client => {
-                const owned = properties.filter(property => property.client_id === client.id);
-                return (owned.length ? owned : [null]).map(property => [
-                    client.name, client.email, client.phone, property?.name,
-                    property ? addressOf(property) : "", property?.latitude, property?.longitude,
-                ]);
-            });
-            await downloadWorkbook("clienti.xlsx", ["Client", "Email", "Telefon", "Proprietate", "Adresă", "Latitudine", "Longitudine"], records);
-        } catch (err) {
-            setError(err.message);
-        }
+    async function reloadPortfolio() {
+        const [clientRows, propertyRows] = await Promise.all([getClients(company.id), listProperties(company.id)]);
+        setRows(clientRows);
+        setProperties(propertyRows);
     }
     const activeClient = rows?.find(row => row.id === selected);
     const q=query.trim().toLowerCase();
@@ -73,7 +65,11 @@ function Clients({company,isAdmin}) {
         {editing && <section className="card"><div className="card-header"><h2 className="card-title">{editing.id ? "Editare client" : "Client nou"}</h2></div>
             <ClientForm key={editing.id ?? "new"} initial={editing} onSubmit={save} onCancel={()=>setEditing(null)} busy={busy}/></section>}
         {(error || propertyError) && <p role="alert">{error || propertyError}</p>}
-        {rows && properties && <button className="btn btn-secondary justify-self-start" onClick={exportClients}>Exportă Excel</button>}
+        {isAdmin && rows && properties && <button className="btn btn-secondary justify-self-start" onClick={()=>setPortfolioModal(true)}>
+            Importă / exportă portofoliul
+        </button>}
+        {portfolioModal && rows && properties && <ImportExportModal companyId={company.id} clients={rows} properties={properties}
+            onClose={()=>setPortfolioModal(false)} onImported={reloadPortfolio}/>}
         {activeClient && properties && <PropertyEditor key={activeClient.id} client={activeClient}
             companyProperties={properties} companyId={company.id} isAdmin={isAdmin} rows={properties.filter(row => row.client_id === activeClient.id)}
             reload={reloadProperties}/>}
