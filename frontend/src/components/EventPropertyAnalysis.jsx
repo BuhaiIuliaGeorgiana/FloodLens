@@ -3,11 +3,13 @@ import { addressOf, listProperties, loadLayerPolygons as loadLayer } from "../se
 import { downloadReport, listReports, REPORT_LABELS, saveReport } from "../services/reportService";
 import { utcDay } from "../utils/observationMap.mjs";
 import { assessProperty, observationPairs } from "../utils/propertyExposure.mjs";
+import { useSelectedProperty } from "../context/SelectedPropertyContext";
 
 const categories = ["Potențial afectată", "Fără detecție", "Date insuficiente", "Localizare de verificat"];
 const formatDate = value => new Date(value).toLocaleString("ro-RO", { timeZone: "UTC" }) + " UTC";
 
 export default function EventPropertyAnalysis({ event, day = "all", daily, onMarkers, reportsVersion = 0 }) {
+    const { selectedProperty, setSelectedProperty } = useSelectedProperty();
     const observations = useMemo(() => observationPairs(event.event_layers ?? []).filter(row => day === "all" || utcDay(row.acquired_at) === day), [event.event_layers, day]);
     const [selection, setSelection] = useState("");
     const individual = day === "all" ? observations.find(row => row.key === selection) ?? observations[0] : null;
@@ -125,7 +127,16 @@ export default function EventPropertyAnalysis({ event, day = "all", daily, onMar
                     {categories.map(category => <option key={category}>{category}</option>)}
                 </select></label>
                 <div className="overflow-x-auto"><table className="table"><thead><tr><th>Client</th><th>Proprietate</th><th>Adresă</th><th>Rezultat la data selectată</th><th>Dosar și contact</th></tr></thead>
-                    <tbody>{visible.map(row => <tr key={row.id}><td>{row.company_clients?.name}</td><td>{row.name}</td><td>{addressOf(row)}</td><td><strong>{row.status}</strong><p>{row.reason}</p></td><td>
+                    <tbody>{visible.map(row => <tr key={row.id} className={selectedProperty?.id === row.id ? "bg-[#eef6f4]" : undefined}><td>{row.company_clients?.name}</td><td>{row.name}</td><td>{addressOf(row)}</td><td><strong>{row.status}</strong><p>{row.reason}</p></td><td>
+                        {(row.boundary_geojson || (row.latitude != null && row.longitude != null)) && (
+                            <button type="button" className="btn btn-secondary btn-sm mb-1"
+                                onClick={() => {
+                                    setSelectedProperty(row);
+                                    document.querySelector(".observation-map")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                                }}>
+                                Vezi pe hartă
+                            </button>
+                        )}
                         <button className="btn btn-secondary btn-sm" disabled={busy || row.status === "Analiză indisponibilă"} onClick={() => downloadDossier(row)}>Descarcă fișa PDF</button>
                         <div className="grid gap-1">{row.company_clients?.email && <a href={"mailto:"+encodeURIComponent(row.company_clients.email)+"?subject="+encodeURIComponent("Verificare proprietate · "+event.title)+"&body="+encodeURIComponent(`Bună ziua,\n\nVă contactăm pentru verificarea proprietății ${row.name} în legătură cu evenimentul ${event.title}. Aveți observații sau fotografii de la fața locului?\n\nVă mulțumim!`)}>Pregătește e-mail</a>}
                         {row.company_clients?.phone && <a href={"tel:"+row.company_clients.phone.replace(/[^0-9+]/g,"")}>Sună · {row.company_clients.phone}</a>}

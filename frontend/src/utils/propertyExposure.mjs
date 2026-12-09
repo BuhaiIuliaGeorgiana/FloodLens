@@ -52,12 +52,13 @@ export function assessProperty(property, coverage, flood) {
     const parcel = property.boundary_geojson.coordinates;
     const valid = coverage.length ? clip.intersection(parcel, coverage) : [];
     const wet = valid.length && flood.length ? clip.intersection(valid, flood) : [];
+    const unknown = valid.length ? clip.difference(parcel, valid) : [parcel];
     const totalHa = hectares([parcel]);
     const validHa = Math.min(totalHa, hectares(valid));
     const wetHa = Math.min(validHa, hectares(wet));
     const unknownHa = Math.max(0, totalHa - validHa);
     const status = wetHa > 0 ? "Potențial afectată" : validHa === 0 || unknownHa > totalHa * 1e-8 ? "Date insuficiente" : "Fără detecție";
-    return {status, totalHa, validHa, wetHa, unknownHa, valid, wet,
+    return {status, totalHa, validHa, wetHa, unknownHa, valid, wet, unknown,
         reason: `Din ${ha(totalHa)}, ${ha(validHa)} au acoperire validă, ${ha(wetHa)} au apă detectată și ${ha(unknownHa)} rămân neobservate.`};
 }
 

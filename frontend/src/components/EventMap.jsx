@@ -4,7 +4,7 @@ import { isSimpleMapItem, layerGroups, mapLayerGroup } from "../utils/mapLayers.
 import { Fragment, useContext, useMemo, useState, useEffect } from "react";
 import { layerLabel } from "../utils/sentinelLabels";
 import { CircleMarker, Pane, Popup, useMap } from "react-leaflet";
-import { dailySearchExposure } from "../utils/propertyExposure.mjs";
+import { dailySearchExposure, ha } from "../utils/propertyExposure.mjs";
 import { addressOf } from "../services/propertyService";
 import {
     MapContainer,
@@ -124,18 +124,35 @@ function bindRoadPopup(feature, leafletLayer, segmentPropertiesById){
     leafletLayer.bindPopup(popup);
 }
 
-function SelectedPropertyViewport({property}) {
+function SelectedPropertyViewport({property, zoomTrigger}) {
     const map = useMap();
     useEffect(() => {
-        if (!property?.bbox || property.bbox.length !== 4) return;
-        const [west, south, east, north] = property.bbox;
-        if (![west, south, east, north].every(Number.isFinite)) return;
-        if (west === east && south === north) {
-            map.setView([south, west], 16);
-        } else {
-            map.fitBounds([[south, west], [north, east]], {padding: [32, 32], maxZoom: 16});
+        if (!property) return;
+
+        const polyBounds = property.boundary_geojson
+            ? polygonLeafletBounds(property.boundary_geojson)
+            : null;
+        if (polyBounds) {
+            map.fitBounds(polyBounds, {padding: [48, 48], maxZoom: 17});
+            return;
         }
-    }, [map, property?.id, property?.bbox]);
+
+        if (property.bbox?.length === 4) {
+            const [west, south, east, north] = property.bbox;
+            if ([west, south, east, north].every(Number.isFinite)) {
+                if (west === east && south === north) {
+                    map.setView([south, west], 17);
+                } else {
+                    map.fitBounds([[south, west], [north, east]], {padding: [48, 48], maxZoom: 17});
+                }
+                return;
+            }
+        }
+
+        if (property.latitude != null && property.longitude != null) {
+            map.setView([property.latitude, property.longitude], 17);
+        }
+    }, [map, property, zoomTrigger]);
     return null;
 }
 
@@ -163,6 +180,15 @@ function EventMap({
     const selection = useContext(SelectedPropertyContext);
     const selectedProperty = selection?.selectedProperty ?? null;
     const setSelectedProperty = selection?.setSelectedProperty;
+    const [zoomTrigger, setZoomTrigger] = useState(0);
+    const inspectedProperty = useMemo(() => {
+        if (!selectedProperty) return null;
+        const full = properties.find(p => p.id === selectedProperty.id);
+        return full ? {...selectedProperty, ...full} : selectedProperty;
+    }, [selectedProperty, properties]);
+    const pct = (part, total) => total > 0
+        ? `${Math.round((part / total) * 100)}%`
+        : "0%";
     const searchKey = JSON.stringify([searchText.trim(), mapDay, runId]);
     const currentSearch = searchState.key === searchKey ? searchState : null;
     const searchResults = useMemo(() => {
@@ -479,30 +505,151 @@ function EventMap({
                     }
                     url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                 />
-                <SelectedPropertyViewport property={selectedProperty}/>
+                <SelectedPropertyViewport property={inspectedProperty} zoomTrigger={zoomTrigger}/>
 
                 <Pane name="floodlens-valid-coverage" style={{zIndex:390, pointerEvents:"none"}}>
                     {items.filter(item => item.type === "valid_coverage" && visible(item)).map(item => <Fragment key={item.id}>{item.view}</Fragment>)}
                 </Pane>
                 {items.filter(item => item.type !== "valid_coverage" && visible(item)).map(item => <Fragment key={item.id}>{item.view}</Fragment>)}
 
-                {properties.filter(property => (!photoOnly || property.id === selectedProperty?.id) &&
+                {properties.filter(property => (!photoOnly || property.id === inspectedProperty?.id) &&
                     (property.boundary_geojson || (property.latitude != null && property.longitude != null))).map(property => property.boundary_geojson ? (
                     <GeoJSON key={property.id + JSON.stringify(property.boundary_geojson)} data={property.boundary_geojson}
-                        style={property.id === selectedProperty?.id
-                            ? {color: "#d62828", weight: 4, fillOpacity: 0.2}
+                        eventHandlers={{
+                            click: () => {
+                                setSelectedProperty?.(property);
+                                setZoomTrigger(n => n + 1);
+                            },
+                        }}
+                        style={property.id === inspectedProperty?.id
+                            ? {color: "#d62828", weight: 3, fillOpacity: 0}
                             : {color: "#614582", weight: 2, fillOpacity: 0.06}}>
                         <Popup><strong>{property.company_clients?.name} · {property.name}</strong><p>{property.status}</p><p>{property.reason}</p></Popup>
                     </GeoJSON>
                 ) : (
                     <CircleMarker key={property.id} center={[property.latitude, property.longitude]} radius={7}
-                        pathOptions={{ color: property.id === selectedProperty?.id ? "#d62828" :
-                            property.status === "Potențial afectată" ? "#b91c1c" : "#0f766e", weight: property.id === selectedProperty?.id ? 4 : 2 }}>
+                        eventHandlers={{
+                            click: () => {
+                                setSelectedProperty?.(property);
+                                setZoomTrigger(n => n + 1);
+                            },
+                        }}
+                        pathOptions={{ color: property.id === inspectedProperty?.id ? "#d62828" :
+                            property.status === "Potențial afectată" ? "#b91c1c" : "#0f766e", weight: property.id === inspectedProperty?.id ? 4 : 2 }}>
                         <Popup><strong>{property.company_clients?.name} · {property.name}</strong>
                             <p>{addressOf(property)}</p><p>{property.status}</p></Popup>
                     </CircleMarker>
                 ))}
+
+                {inspectedProperty?.boundary_geojson && (
+                    <Pane name="floodlens-selected-property" style={{zIndex: 450, pointerEvents: "none"}}>
+                        {inspectedProperty.unknown?.length > 0 && (
+                            <GeoJSON
+                                key={`sel-unknown-${inspectedProperty.id}-${inspectedProperty.unknownHa}`}
+                                data={{type: "MultiPolygon", coordinates: inspectedProperty.unknown}}
+                                interactive={false}
+                                style={{color: "#4b5563", weight: 1, dashArray: "4 4", fillColor: "#69747d", fillOpacity: 0.45}}
+                            />
+                        )}
+                        {inspectedProperty.valid?.length > 0 && (
+                            <GeoJSON
+                                key={`sel-valid-${inspectedProperty.id}-${inspectedProperty.validHa}`}
+                                data={{type: "MultiPolygon", coordinates: inspectedProperty.valid}}
+                                interactive={false}
+                                style={{color: "#3b82a6", weight: 1, fillColor: "#83b9d1", fillOpacity: 0.35}}
+                            />
+                        )}
+                        {inspectedProperty.wet?.length > 0 && (
+                            <GeoJSON
+                                key={`sel-wet-${inspectedProperty.id}-${inspectedProperty.wetHa}`}
+                                data={{type: "MultiPolygon", coordinates: inspectedProperty.wet}}
+                                interactive={false}
+                                style={{color: "#0b4f82", weight: 1.5, fillColor: "#126fae", fillOpacity: 0.8}}
+                            />
+                        )}
+                        <GeoJSON
+                            key={`sel-border-${inspectedProperty.id}`}
+                            data={inspectedProperty.boundary_geojson}
+                            interactive={false}
+                            style={{color: "#d62828", weight: 3, fill: false}}
+                        />
+                    </Pane>
+                )}
             </MapContainer>
+            {inspectedProperty && (
+                <section className="property-inspector" aria-label="Verificarea proprietății selectate">
+                    <div className="property-inspector-head">
+                        <div>
+                            <div className="property-inspector-eyebrow">Verificare proprietate</div>
+                            <h4>
+                                {inspectedProperty.company_clients?.name ?? inspectedProperty.client?.name}
+                                {(inspectedProperty.name ?? inspectedProperty.label) ? ` · ${inspectedProperty.name ?? inspectedProperty.label}` : ""}
+                            </h4>
+                            <p className="property-inspector-address">
+                                {addressOf(inspectedProperty) || inspectedProperty.address || inspectedProperty.locality || "Adresă necompletată"}
+                            </p>
+                        </div>
+                        <div className="property-inspector-actions">
+                            <button type="button" className="btn btn-secondary btn-sm"
+                                onClick={() => setZoomTrigger(n => n + 1)}>
+                                Re-centrează
+                            </button>
+                            <button type="button" className="btn btn-secondary btn-sm"
+                                onClick={() => setSelectedProperty?.(null)}>
+                                Închide
+                            </button>
+                        </div>
+                    </div>
+
+                    <div className="property-inspector-status">
+                        <span className={`badge ${
+                            inspectedProperty.status === "Potențial afectată" ? "badge-danger" :
+                            inspectedProperty.status === "Fără detecție" ? "badge-success" : "badge-warning"
+                        }`}>
+                            {inspectedProperty.status ?? "Analiză indisponibilă"}
+                        </span>
+                        {inspectedProperty.reason && <p>{inspectedProperty.reason}</p>}
+                    </div>
+
+                    {inspectedProperty.totalHa != null ? (
+                        <div className="property-inspector-grid">
+                            <div className="property-inspector-stat">
+                                <span className="property-inspector-label">
+                                    <i className="map-swatch" style={{background: "#126fae"}} aria-hidden="true"/>
+                                    Apă detectată
+                                </span>
+                                <strong>{ha(inspectedProperty.wetHa)}</strong>
+                                <small>{pct(inspectedProperty.wetHa, inspectedProperty.totalHa)} din parcelă</small>
+                            </div>
+                            <div className="property-inspector-stat">
+                                <span className="property-inspector-label">
+                                    <i className="map-swatch" style={{background: "#83b9d1"}} aria-hidden="true"/>
+                                    Suprafață analizată
+                                </span>
+                                <strong>{ha(inspectedProperty.validHa)}</strong>
+                                <small>{pct(inspectedProperty.validHa, inspectedProperty.totalHa)} din parcelă</small>
+                            </div>
+                            <div className="property-inspector-stat">
+                                <span className="property-inspector-label">
+                                    <i className="map-swatch" style={{background: "#69747d"}} aria-hidden="true"/>
+                                    Date insuficiente
+                                </span>
+                                <strong>{ha(inspectedProperty.unknownHa)}</strong>
+                                <small>{pct(inspectedProperty.unknownHa, inspectedProperty.totalHa)} din parcelă</small>
+                            </div>
+                            <div className="property-inspector-stat">
+                                <span className="property-inspector-label">Suprafață totală</span>
+                                <strong>{ha(inspectedProperty.totalHa)}</strong>
+                                <small>Contur confirmat</small>
+                            </div>
+                        </div>
+                    ) : (
+                        <p className="property-inspector-note">
+                            Proprietatea este salvată ca punct (fără contur de parcelă), deci analiza verifică dacă punctul se află în acoperirea validă și în zona cu apă detectată.
+                        </p>
+                    )}
+                </section>
+            )}
             </div>
 
         </div>
