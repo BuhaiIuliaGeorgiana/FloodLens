@@ -1,78 +1,123 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import Icon from "../components/Icon";
+import { listEvents } from "../services/eventService";
+import rospin from "../assets/landing/rospin.png";
 import radar from "../assets/pechea-radar.webp";
+import before from "../assets/landing/before.webp";
+import during from "../assets/landing/during.webp";
+import after from "../assets/landing/after.webp";
+import "./landing.css";
 
-const FEATURES = [
-    ["satellite","Sentinel-1 radar","Detectăm apa prin nori și noaptea, comparând imaginile radar dinainte și din timpul inundației."],
-    ["layers","Sentinel-2 optic","Indicii NDWI și MNDWI confirmă suprafețele acoperite de apă acolo unde cerul este senin."],
-    ["road","Expunere OpenStreetMap","Drumuri, clădiri și terenuri agricole din zona afectată, pentru o estimare rapidă a impactului."],
-    ["shield","Validare Copernicus EMS","Rezultatele sunt comparate cu hărțile oficiale de urgență, unde acestea există."],
+const observations = [
+    { label: "În timpul evenimentului", date: "18 septembrie", time: "09:07:42", image: during },
+    { label: "După eveniment", date: "23 septembrie", time: "09:07:48", image: after },
 ];
-const STEPS = [
-    ["Desenează zona","Alegi pe hartă zona afectată și perioada inundației."],
-    ["Procesăm datele","Pipeline-ul descarcă și analizează imaginile satelitare disponibile."],
-    ["Analizezi harta","Vezi straturile suprapuse, datele de achiziție și limitările analizei."],
-    ["Colaborezi","Partajezi evenimentul cu echipa firmei și cu clienții tăi."],
-];
-const grid = "grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(220px,100%),1fr))]";
 
-function SectionHeader({eyebrow,title,children}) {
-    return <div className="mb-8 max-w-2xl"><div className="eyebrow">{eyebrow}</div>
-        <h2 className="text-[1.7rem]">{title}</h2>{children && <p className="mt-2 text-muted">{children}</p>}</div>;
+function Comparison() {
+    const [period, setPeriod] = useState(0);
+    const [split, setSplit] = useState(50);
+    const observation = observations[period];
+    return <section id="comparatie" className="fl-compare">
+        <div className="fl-notes">
+            <p className="fl-kicker">Studiu de caz / Pechea, Galați</p>
+            <h2>Cum s-a schimbat suprafața apei?</h2>
+            <p>Compară aceeași zonă înainte, în timpul și după inundație. Satelitul Sentinel-2 a înregistrat fiecare dintre aceste imagini la o altă trecere.</p>
+            <fieldset><legend>Compară 24 august cu</legend>
+                {observations.map((item, index) => <label key={item.date}>
+                    <input type="radio" name="fl-period" checked={period === index} onChange={() => setPeriod(index)}/>
+                    <span><strong>{item.date} 2024</strong><small>{item.label} · {item.time} UTC</small></span>
+                </label>)}
+            </fieldset>
+            <p className="fl-fine">Indicele de apă MNDWI folosește benzile verde și infraroșu. Valorile mai mari sugerează prezența apei. Norii și umbrele pot afecta interpretarea.</p>
+            <Link to="/demo">Explorează straturile pe hartă ↗</Link>
+        </div>
+        <figure>
+            <div className="fl-swipe" style={{"--split": split + "%"}}>
+                <img loading="lazy" src={observation.image} alt={`Indicele de apă din ${observation.date} 2024`}/>
+                <img loading="lazy" className="fl-left" src={before} alt="Indicele de apă din 24 august 2024"/>
+                <i className="fl-divider" aria-hidden="true"><b>↔</b></i>
+                <span className="fl-tag">24 AUG</span><span className="fl-tag fl-right">{period === 0 ? "18 SEPT" : "23 SEPT"}</span>
+                <input aria-label="Poziția liniei de comparație" aria-valuetext={`${split}% din imaginea din august`} type="range" min="0" max="100" value={split} onChange={e => setSplit(Number(e.target.value))}/>
+            </div>
+            <figcaption><span>Deplasează linia sau folosește săgețile tastaturii.</span><span className="fl-scale">−0,5 <i/> +0,5 MNDWI</span></figcaption>
+        </figure>
+    </section>;
+}
+
+function PublicEvents() {
+    const [events, setEvents] = useState(null);
+    const [failed, setFailed] = useState(false);
+    useEffect(() => {
+        let active = true;
+        listEvents().then(rows => {
+            if (active) setEvents(rows.filter(row => row.visibility === "public" && row.slug && !row.company_id));
+        }).catch(() => { if (active) setFailed(true); });
+        return () => { active = false; };
+    }, []);
+    return <section id="evenimente" className="fl-catalog">
+        <p className="fl-kicker">Arhiva publică</p><h2>Explorează evenimentele</h2>
+        {events?.map(event => <Link className="fl-event" key={event.id} to={`/events/${encodeURIComponent(event.slug)}`}>
+            <span>{event.title}</span><small>{event.started_at?.slice(0, 10)} · {event.locality || event.county}</small><b aria-hidden="true">↗</b>
+        </Link>)}
+        {!events?.length && <p role="status">{failed ? "Lista nu a putut fi încărcată." : events ? "Lista publică este momentan goală." : "Se încarcă evenimentele…"}</p>}
+        <Link to="/demo">Deschide demonstrația Pechea ↗</Link>
+    </section>;
 }
 
 export default function IndexPage() {
-    return <>
-        <section className="grid items-center gap-8 pb-16 pt-4 md:grid-cols-[1.15fr_.85fr] md:gap-12 md:pt-12">
-            <div>
-                <div className="eyebrow">Monitorizare inundații din satelit</div>
-                <h1 className="mb-5 text-[clamp(2.1rem,4.5vw,3.3rem)] leading-[1.08] tracking-[-0.025em]">
-                    Unde a ajuns apa<span className="text-sand">?</span></h1>
-                <p className="mb-7 max-w-xl text-lg text-muted">FloodLens combină imagini Sentinel-1 și Sentinel-2 cu date OpenStreetMap pentru a cartografia rapid zonele inundate și infrastructura expusă.</p>
-                <div className="flex flex-wrap gap-3">
-                    <Link to="/demo" className="btn btn-lg">Vezi demo <Icon name="arrowRight" className="size-[18px]"/></Link>
-                    <Link to="/signup" className="btn btn-lg btn-secondary">Creează cont</Link>
-                </div>
-                <div className="mt-8 flex flex-wrap gap-6 text-sm text-muted">
-                    {[["10 m","rezoluție spațială"],["Radar + optic","surse combinate"],["Copernicus","date deschise"]].map(([value,label])=>
-                        <div key={value}><strong className="block text-base text-deep-teal">{value}</strong>{label}</div>)}
-                </div>
+    return <div className="fl-public">
+        <section className="fl-intro">
+            <div className="fl-intro-copy">
+                <p className="fl-kicker">Observarea Pământului / Inundații</p>
+                <h1>Unde a ajuns apa?<br/><em>Ce verificăm întâi?</em></h1>
+                <p>FloodLens folosește observații din satelit pentru a arăta unde s-a detectat apă și ce proprietăți sau drumuri merită verificate pe teren.</p>
+                <div className="fl-actions"><Link className="btn" to="/demo">Deschide harta Pechea ↗</Link><a href="#comparatie">Compară imaginile ↓</a></div>
+                <a className="fl-origin" href="https://www.rospin.org/masterclass">
+                    <img src={rospin} alt="Romanian Space Initiative (ROSPIN)" width="182" height="56"/>
+                    <span>Dezvoltat în cadrul<br/><strong>ROSPIN Masterclass</strong></span>
+                </a>
             </div>
-            <figure className="radar-preview"><img src={radar} alt="Imagine radar Sentinel-1 a zonei Pechea"/>
-                <figcaption>Copernicus Sentinel-1 · Pechea, 14 septembrie 2024</figcaption></figure>
+            <figure className="fl-radar"><div className="fl-orbit-art" aria-hidden="true">
+                <i className="fl-orbit-ring"/><i className="fl-orbit-cross"/><i className="fl-satellite"><b/></i>
+                </div><div className="fl-radar-image"><img src={radar} fetchPriority="high" alt="Textura radar a câmpurilor și a văii din zona Pechea"/>
+                </div><div className="fl-scene-meta"><span>Pechea / Galați</span><small>Radar · VV</small></div>
+                <figcaption><strong>Copernicus Sentinel-1</strong><time dateTime="2024-09-14T04:21Z">14.09.2024 · 04:21 UTC</time></figcaption>
+            </figure>
         </section>
-
-        <section className="py-14">
-            <SectionHeader eyebrow="Ce primești" title="Surse multiple, o singură hartă">
-                Fiecare strat este însoțit de data observației și de o explicație a limitărilor, ca să știi cât de mult te poți baza pe el.
-            </SectionHeader>
-            <div className={grid}>{FEATURES.map(([icon,title,text],i)=>
-                <div key={title} className="card">
-                    <div className={`icon-chip mb-4 ${i%2 ? "icon-chip-sand" : ""}`}><Icon name={icon} className="size-5"/></div>
-                    <h3 className="mb-1.5 text-[1.05rem]">{title}</h3><p className="text-[0.92rem] text-muted">{text}</p>
-                </div>)}
-            </div>
-        </section>
-
-        <section className="py-14">
-            <SectionHeader eyebrow="Cum funcționează" title="De la zonă desenată la hartă analizată"/>
-            <ol className={grid}>{STEPS.map(([title,text],i)=>
-                <li key={title} className="card">
-                    <div className="mb-2 text-xl font-extrabold text-sand">{String(i+1).padStart(2,"0")}</div>
-                    <h3 className="mb-1.5">{title}</h3><p className="text-[0.92rem] text-muted">{text}</p>
-                </li>)}
+        <section className="fl-method" id="metoda">
+            <div><p className="fl-kicker">De la orbită la parcelă</p><h2>O adresă singură nu arată cât teren a fost acoperit de apă.</h2>
+                <p>Când sosesc mai multe avizări, un broker trebuie să decidă pe cine contactează întâi. O imagine datată oferă context inclusiv pentru parcelele greu accesibile.</p></div>
+            <ol>
+                <li><b>Observația</b><p>Sentinel-1 măsoară răspunsul radar inclusiv prin nori. Sentinel-2 oferă imagini optice și indici de apă acolo unde cerul permite observația.</p></li>
+                <li><b>Detecția</b><p>Imaginile sunt aliniate, iar zonele utilizabile sunt delimitate. Analiza marchează separat apa potențială și suprafețele fără acoperire validă.</p></li>
+                <li><b>Verificarea</b><p>Suprapunem detecțiile cu proprietăți și drumuri. Asigurătorul poate prioritiza vizitele, iar operatorul de infrastructură poate identifica segmente de verificat. Dauna se stabilește pe teren.</p></li>
             </ol>
         </section>
-
-        <section className="py-14">
-            <div className="flex flex-wrap items-center justify-between gap-6 rounded-2xl bg-deep-teal p-7 text-white sm:p-12">
-                <div><h2 className="mb-1.5 text-2xl">Lucrezi într-o echipă?</h2>
-                    <p className="text-mist">Creează o firmă, invită angajați și gestionează evenimentele și clienții într-un singur loc.</p></div>
-                <div className="flex flex-wrap gap-3">
-                    <Link to="/signup" className="btn btn-lg btn-sand">Începe acum</Link>
-                    <Link to="/demo" className="btn btn-lg btn-ghost text-white hover:bg-white/10">Explorează demo-ul</Link>
-                </div>
-            </div>
+        <Comparison/>
+        <section className="fl-brief" aria-labelledby="parcel-title">
+            <div><p className="fl-kicker">Pentru asigurători</p><h2 id="parcel-title">Ce îi poți spune clientului după o inundație?</h2>
+                <p>Pornești de la parcela clientului și data trecerii satelitului. În dosar poți păstra harta, observațiile din teren și fotografiile de la aceeași proprietate.</p></div>
+            <dl>
+                <dt>Unde s-a detectat apă?</dt><dd>Masca din ziua selectată reunește detecțiile valide din observațiile radar și optice disponibile. Verifică porțiunea care intersectează parcela.</dd>
+                <dt>Cât din teren a putut fi analizat?</dt><dd>Citește împreună suprafața cu apă detectată și suprafața fără acoperire. Pentru o proprietate înregistrată doar ca punct, ai nevoie de contur ca să estimezi hectare.</dd>
+                <dt>Ce mai trebuie verificat pe teren?</dt><dd>O trecere a satelitului poate rata o viitură scurtă. Notează ora observației în raport și cere fotografii dacă apa s-a retras înainte de achiziție.</dd>
+            </dl>
         </section>
-    </>;
+        <PublicEvents/>
+        <section className="fl-brief" aria-labelledby="team-title">
+            <div><p className="fl-kicker">ROSPIN · Cluj-Napoca</p><h2 id="team-title">Echipa FloodLens</h2>
+                <p>Am dezvoltat FloodLens în cadrul Satellite Data Processing Masterclass, pornind de la o întrebare a brokerilor: după o inundație, pe cine contactăm întâi?</p></div>
+            <ul className="fl-team">
+                <li><strong>Buhai Iulia Georgiana</strong><span>Coordonare și analiză de date · UBB</span></li>
+                <li><strong>Kónya Timea</strong><span>Backend · UBB</span></li>
+                <li><strong>Luidort Zsuzsa</strong><span>Experiența utilizatorului · UTCN</span></li>
+                <li><strong>Bartus Bíborka</strong><span>Backend și experiența utilizatorului · UTCN</span></li>
+                <li><strong>Moréh Beáta</strong><span>Business și analiză de date · UBB</span></li>
+            </ul>
+        </section>
+        <section className="fl-end"><div><p className="fl-kicker">Pentru echipa ta</p><h2>Verifică proprietățile din portofoliu.</h2></div>
+            <div className="fl-actions"><Link className="btn" to="/signup">Creează cont</Link><Link to="/login">Autentificare</Link></div>
+            <a href="https://github.com/BuhaiIuliaGeorgiana/FloodLens/issues">Contact tehnic cu echipa · GitHub ↗</a>
+        </section>
+    </div>;
 }
