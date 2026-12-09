@@ -50,6 +50,8 @@ export default function ImportExportModal({ companyId, clients, properties, onCl
             const pendingClients = new Map();
             const clientKeyOf = record => `${record.email.toLowerCase()}|${record.client_name.toLowerCase()}`;
             for (const row of rows.filter(row => !row.errors.length && row.duplicateAction !== "skip")) {
+                if (row.duplicateAction === "update" && row.duplicate && row.matchedClient?.id !== row.duplicate.client_id)
+                    throw new Error("Proprietatea apartine altui client. Verifica asocierea.");
                 const clientKey = clientKeyOf(row.record);
                 if (row.matchedClient) {
                     importedClients.set(clientKey, row.matchedClient);
@@ -75,7 +77,7 @@ export default function ImportExportModal({ companyId, clients, properties, onCl
                 const client = row.matchedClient ?? importedClients.get(clientKeyOf(row.record));
                 if (!client) throw new Error(`Clientul de la rândul ${row.index + 2} nu a putut fi asociat.`);
                 const values = {
-                    name: row.record.property_address.slice(0, 200),
+                    name: row.record.property_name || row.record.property_address.slice(0, 200),
                     property_type: "land",
                     country: "Romania",
                     county: null,
@@ -90,12 +92,14 @@ export default function ImportExportModal({ companyId, clients, properties, onCl
                     latitude: null,
                     location_verified: false,
                 };
-                let target = row.duplicate;
+                const target = row.duplicate;
                 if (!target && row.duplicateInFile !== null) {
                     const earlierOperation = operationByRow.get(row.duplicateInFile);
                     if (row.duplicateAction === "update" && earlierOperation) {
-                        earlierOperation.clientId = client.id;
+                        if (earlierOperation.clientId !== client.id)
+                            throw new Error("Randurile duplicate au clienti diferiti. Verifica asocierea.");
                         earlierOperation.values = values;
+                        earlierOperation.propertyName = row.record.property_name;
                         operationByRow.set(row.index, earlierOperation);
                         continue;
                     }
@@ -103,6 +107,9 @@ export default function ImportExportModal({ companyId, clients, properties, onCl
                 const operation = row.duplicateAction === "update" && target
                     ? { kind: "update", target, clientId: client.id, values }
                     : { kind: "insert", clientId: client.id, values };
+                if (row.duplicateAction === "update" && !target)
+                    throw new Error("Randul initial a fost omis. Alege explicit o alta actiune.");
+                operation.propertyName = row.record.property_name;
                 operations.push(operation);
                 operationByRow.set(row.index, operation);
             }
@@ -118,8 +125,11 @@ export default function ImportExportModal({ companyId, clients, properties, onCl
                 if (saved.length !== batch.length) throw new Error("Un lot de proprietăți nu a fost salvat complet.");
             }
             for (const operation of operations.filter(operation => operation.kind === "update")) {
+                if (!operation.propertyName && !operation.values.cadastral_id && operation.values.area_ha == null) continue;
                 await saveProperty(companyId, operation.target.client_id, operation.target.id, {
-                    ...operation.values, client_id: operation.clientId,
+                    ...(operation.values.cadastral_id ? { cadastral_id: operation.values.cadastral_id } : {}),
+                    ...(operation.values.area_ha != null ? { area_ha: operation.values.area_ha } : {}),
+                    ...(operation.propertyName ? { name: operation.propertyName } : {}),
                 });
                 completed++;
                 changed = true;

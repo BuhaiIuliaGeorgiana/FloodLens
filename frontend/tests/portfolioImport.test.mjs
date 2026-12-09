@@ -9,7 +9,7 @@ import { selectPortfolioRows } from "../src/utils/portfolioExport.mjs";
 test("maps English and Romanian portfolio headings", () => {
     const headers = ["Nume client", "E-mail", "Telefon", "Adresa proprietatii", "Nr cadastral", "Suprafata ha"];
     assert.deepEqual(suggestColumnMapping(headers), {
-        client_name: "Nume client",
+        client_name: "Nume client", property_name: "",
         email: "E-mail",
         phone: "Telefon",
         property_address: "Adresa proprietatii",
@@ -109,6 +109,7 @@ test("marks missing data and duplicate properties while allowing inline values",
     assert.equal(preview[0].duplicateAction, "skip");
     assert.equal(preview[1].errors.length, 3);
     assert.equal(preview[2].duplicateInFile, 0);
+    assert.equal(preview[2].duplicateAction, "skip");
 
     const edited = createPortfolioPreview(source, mapping, {
         1: { client_name: "Bela", property_address: "Fő utca 1", area_ha: "0.5" },
@@ -124,4 +125,16 @@ test("filters analyzed exports by exposure and selected client", () => {
     ];
     assert.deepEqual(selectPortfolioRows(rows, "exposed").map(row => row.id), ["1"]);
     assert.deepEqual(selectPortfolioRows(rows, "client", "b").map(row => row.id), ["2"]);
+});
+
+test("imports the exported portfolio headers and preserves identifiers", async () => {
+    const csv = '\uFEFFClient,Email,Telefon,Proprietate,Adres\u0103,ID cadastral,Suprafa\u021b\u0103 (ha),Expunere\r\nAna,,0756123456,Livada,Pechea,00123,0,';
+    const bytes = new TextEncoder().encode(csv);
+    const parsed = await parsePortfolioFile({name:"export.csv", size:bytes.length, arrayBuffer:async () => bytes.buffer});
+    const [row] = createPortfolioPreview(parsed.rows, suggestColumnMapping(parsed.headers), {}, [], []);
+    assert.deepEqual(row.errors, []);
+    assert.equal(row.record.phone, "0756123456");
+    assert.equal(row.record.property_name, "Livada");
+    assert.equal(row.record.cadastral_id, "00123");
+    assert.equal(row.record.area_ha, 0);
 });
