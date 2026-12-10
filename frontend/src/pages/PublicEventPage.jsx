@@ -1,8 +1,12 @@
+import {supabase} from "../config/supabase";
+import {displayError} from "../utils/displayError.mjs";
+import EventReports from "../components/EventReports";
+import {Catalog, DepthPanel, SectionNav} from "../components/EventTools";
 import OpticalComparison from "../components/OpticalComparison";
 import EventCaseFiles from "../components/EventCaseFiles";
 import {SelectedPropertyContext} from "../context/SelectedPropertyContext";
-import { layerLabel, periodLabel } from "../utils/sentinelLabels";
-import { ProductFile } from "../components/SentinelMapLayer";
+
+
 import FloodHistory from "../components/FloodHistory";
 import FloodEvolution from "../components/FloodEvolution";
 import { latestImageLayers } from "../utils/mapLayers.mjs";
@@ -11,7 +15,7 @@ import { useAuth } from "../hooks/useAuth";
 import EventPropertyAnalysis from "../components/EventPropertyAnalysis";
 import { useCompany } from "../hooks/useCompany";
 
-import { supabase } from "../config/supabase";
+
 import { useState, useEffect, useMemo } from "react";
 import { Link, useLocation, useParams } from "react-router";
 import { getEventBySlug } from "../services/eventService";
@@ -27,7 +31,7 @@ const ROAD_NON_MAP_TYPES = [
 ];
 
 function EventPage({ slug, processingError }){
-    const { membership } = useCompany();
+    const { membership, company } = useCompany();
     const { user } = useAuth();
     const [reportsVersion, setReportsVersion] = useState(0);
     const [revision, setRevision] = useState(0);
@@ -68,7 +72,7 @@ function EventPage({ slug, processingError }){
 
             }catch(err){
                 if(!ignore){
-                    setError(err.message);
+                    console.error("Event",err);setError(displayError(err,"Evenimentul nu s-a încărcat. Verifică accesul și reîncearcă."));
                 }
 
             }finally{
@@ -121,7 +125,7 @@ function EventPage({ slug, processingError }){
     }
 
     if(error){
-        return <p role="alert">Eroare: {error}</p>;
+        return <p role="alert">{error} <button className="btn btn-secondary" onClick={()=>setRevision(n=>n+1)}>Reîncearcă</button></p>;
     }
 
     if(!event){
@@ -135,8 +139,9 @@ function EventPage({ slug, processingError }){
     }
 
     // Get all layers belonging to the event
-    const osmKinds = new Set(products.filter(p => p.source === "osm" && p.storage_path).map(p => p.layer_type));
-    const layers = (event.event_layers ?? []).filter(l => !(osmKinds.has(l.layer_type) && l.source === "osm" && l.status === "unavailable")).filter(layer => layer.layer_type !== "flood_mask" || layer.kind !== "raster");
+    const catalogProducts = runs.flatMap(r=>(r.sentinel_products??[]).map(p=>({...p,privateProduct:true,run_id:r.id})));
+    const layers = (loadedEvent.event_layers??[]).filter(l=>!(l.source==="osm" && l.status==="unavailable" && catalogProducts.some(p=>p.source==="osm" && p.run_id===l.run_id && p.layer_type===l.layer_type && p.storage_path)))
+        .map(l=>l.kind==="raster"?{...l,privateProduct:true}:l);
     const ownEvent = user && event.created_by === user.id;
     const companyAccess = membership?.company_id === event.company_id && membership?.profile_complete;
     const canProcess = event.visibility === "private" && (event.company_id
@@ -164,11 +169,11 @@ function EventPage({ slug, processingError }){
                 {event.visibility === "private" && event.company_id && companyAccess && <a className="btn btn-secondary" href="#dosare"><Icon name="briefcase" size={16}/>Dosare</a>}
             </div>
 
-            <div className="grid gap-5">
+            <div className="grid gap-5 fl-event-body">
                 <ProcessingPanel key={`processing-${event.id}`} history={event.pipeline_runs ?? []} eventId={event.id} canStart={Boolean(canProcess)}
                     onRunFinished={() => {setSelectedRun(""); setRevision(n => n + 1);}}/>
                 {processingError && !loadedEvent?.pipeline_runs?.length && <p role="alert">
-                    Evenimentul a fost salvat. {processingError} Poți încerca din nou din panoul de procesare.
+                    Evenimentul a fost salvat. Pornirea procesării nu a fost confirmată. Poți încerca din nou din panoul de procesare.
                 </p>}
 
                 {runs.length > 0 && <label className="field">Straturi afișate pentru rularea din
@@ -178,7 +183,8 @@ function EventPage({ slug, processingError }){
                         </option>)}
                     </select>
                 </label>}
-                <div role="group" aria-label="Vizualizarea hărții" className="event-views">
+                <SectionNav sections={[[ "harta","Hartă"],...(mapView==="evolution"?[["comparatie-s2","Comparație"],["evolutie","Evoluție"]]:[]),...(companyAccess && event.company_id ? [["proprietati","Proprietăți"],["dosare","Dosare"]] : []),["adancime","Adâncime"],...(roadAnalysisLayers.length?[["infrastructura","Infrastructură"]]:[]),["produse","Produse"],["rapoarte","Rapoarte"]]}/>
+                <div id="harta" role="group" aria-label="Vizualizarea hărții" className="event-views">
                     {[["layers", "Straturile evenimentului"], ["evolution", "Evoluția inundației"], ["history", "Istoricul inundațiilor"]].map(([value, label]) => (
                         <button key={value} type="button" aria-pressed={mapView === value}
                             className={mapView === value ? "btn" : "btn btn-secondary"}
@@ -198,78 +204,27 @@ function EventPage({ slug, processingError }){
                 ) : mapView === "history" ? (
                     <FloodHistory key={`history-${event.id}`} event={event}/>
                 ) : (
-                    <><OpticalComparison key={shown?.id ?? event.id} event={event} products={products} layers={imageLayers} quality={shown?.source_details?.sentinel2}/>
-                    <FloodEvolution key={`evolution-${shown?.id ?? event.id}`} event={event}
+                    <><div id="comparatie-s2"><OpticalComparison key={shown?.id ?? event.id} event={event} products={products} layers={imageLayers} quality={shown?.source_details?.sentinel2}/></div>
+                    <div id="evolutie"><FloodEvolution key={`evolution-${shown?.id ?? event.id}`} event={event}
                     canSaveReport={Boolean(event.visibility === "private" && event.company_id && companyAccess)}
-                    onReportSaved={() => setReportsVersion(n => n + 1)}/></>
+                    onReportSaved={() => setReportsVersion(n => n + 1)}/></div></>
                 )}
                 {event.visibility === "private" && membership?.company_id === event.company_id && membership?.profile_complete &&
-                    <EventPropertyAnalysis key={`properties-${event.id}`} daily={mapDate?.eventId === event.id && mapDate?.runId === shown?.id ? mapDate.daily : null} day={mapDate?.eventId === event.id && mapDate?.runId === shown?.id ? mapDate.day : "all"} event={event} onMarkers={setPropertyMarkers} reportsVersion={reportsVersion}/>}
-                {event.visibility === "private" && event.company_id && companyAccess && <EventCaseFiles key={`cases-${event.id}`} event={event}/>}
+                    <div id="proprietati"><EventPropertyAnalysis key={`properties-${shown?.id??event.id}`} daily={mapDate?.eventId === event.id && mapDate?.runId === shown?.id ? mapDate.daily : null} day={mapDate?.eventId === event.id && mapDate?.runId === shown?.id ? mapDate.day : "all"} event={event} onMarkers={setPropertyMarkers} reportsVersion={reportsVersion}/></div>}
+                {event.visibility === "private" && event.company_id && companyAccess && <EventCaseFiles exposures={propertyMarkers?.eventId===event.id && propertyMarkers?.runId && propertyMarkers.runId===shown?.id && propertyMarkers.day===(mapDate?.day??"all")?new Map(propertyMarkers.rows.map(p=>[p.id,p.status])):null} key={`cases-${shown?.id??event.id}`} event={event}/>}
 
-                {products.length > 0 && <details className="card">
-                    <summary>Produse satelitare și cartografice ({products.length})</summary>
-                    <ul className="grid gap-3 mt-3">{products.map((p,i) => <ProductFile key={p.storage_path ?? i} product={p}/>)}</ul>
-                </details>}
-                <section className="card">
-                    <div className="card-header"><h2 className="card-title">Straturi de date</h2>
-                        <span className="badge badge-muted">{layers.length}</span></div>
-
-                    {layers.length === 0 && (
-                        <div className="empty">Încă nu există rezultate pentru acest eveniment.</div>
-                    )}
-
-                    <ul className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(min(240px,100%),1fr))]">
-                        {layers.map((layer) => {
-
-                            // Get the URL of an available file
-                            let fileUrl = null;
-
-                            if(layer.status === "available" && layer.storage_path){
-                                const result = supabase.storage
-                                    .from("public-demo-layers")
-                                    .getPublicUrl(layer.storage_path);
-
-                                fileUrl = result.data.publicUrl;
-                            }
-
-                            return(
-                                <li key={layer.id} className="grid content-start gap-1.5 rounded-lg border border-line p-4 text-sm [&_p]:text-muted">
-                                    <div className="flex items-center justify-between gap-2">
-                                        <h3 className="text-[0.95rem]">{layerLabel(layer)}</h3>
-                                        <span className={`badge ${layer.status === "available" ? "badge-success" : layer.status === "unavailable" ? "badge-danger" : "badge-muted"}`}>
-                                            {STATUS_LABELS[layer.status] ?? layer.status}
-                                        </span>
-                                    </div>
-
-                                    <p>Perioadă: {periodLabel(layer.period) ?? "Static"}</p>
-                                    <p>Tip: {layer.layer_type}</p>
-                                    {layer.acquired_at && <p>Achiziție: {new Date(layer.acquired_at).toLocaleString("ro-RO", {timeZone:"UTC"})} UTC</p>}
-                                    {layer.observation_id && <p className="break-all">{layer.observation_id}</p>}
-
-                                    {/* Explanation for unavailable layers */}
-                                    {layer.status === "unavailable" && (
-                                        <p>Motiv: {layer.reason}</p>
-                                    )}
-
-                                    {/* Link to the real file */}
-                                    {fileUrl && (
-                                        <a href={fileUrl} target="_blank" rel="noopener noreferrer" className="text-sm">
-                                            Deschide fișierul ↗
-                                        </a>
-                                    )}
-                                </li>
-                            );
-                        })}
-                    </ul>
-                </section>
+                <DepthPanel products={products}/>
+                {roadAnalysisLayers.length>0&&<section className="card grid gap-2" id="infrastructura"><h2>Analiza infrastructurii</h2>
+                    <p>Segmentele cu apă detectată și cele fără acoperire se pot consulta în straturile hărții. Rapoartele sunt asociate observației radar care le-a generat.</p>
+                    {event.event_layers.filter(l=>l.layer_type==="road_report_pdf" && l.status==="available" && l.storage_path).map(l=><a key={l.id} href={supabase.storage.from("public-demo-layers").getPublicUrl(l.storage_path).data.publicUrl} target="_blank" rel="noreferrer">Descarcă raportul observației · {l.acquired_at}</a>)}</section>}
+                <Catalog key={shown?.id??event.id} layers={layers} products={catalogProducts} run={shown}/>
+                <EventReports key={[shown?.id??event.id,companyAccess?company?.id:"public"].join("/")} event={event} run={shown} company={companyAccess?company:null}/>
             </div>
         </>
         </SelectedPropertyContext.Provider>
     );
 }
 
-const STATUS_LABELS = {available: "Disponibil", unavailable: "Indisponibil", pending: "În așteptare"};
 
 // Show a date as a Romanian calendar day
 function formatDay(value){

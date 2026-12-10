@@ -16,6 +16,8 @@ def test_water_overlay_preserves_nodata_and_dry_pixels(tmp_path):
         dst.write(np.array([[-9999, -0.5, 0, 0.8]], dtype="float32"), 1)
     index, bounds = optical_preview(path, "mndwi")
     water, same_bounds = optical_preview(path, "detected_water")
+    assert np.asarray(Image.open(index))[0,1,:3].tolist() == [165,42,42]
+    assert np.asarray(Image.open(index))[0,3,:3].tolist() == [0,0,255]
     assert same_bounds == bounds
-    assert np.asarray(Image.open(index))[0,:,3].tolist() == [0,220,220,220]
+    assert np.asarray(Image.open(index))[0,:,3].tolist() == [0,255,255,255]
     assert np.asarray(Image.open(water))[0,:,3].tolist() == [0,0,0,220]

@@ -20,7 +20,7 @@ export async function getEventBySlug(slug){
         .from("flood_events")
         .select(`
             ${EVENT_FIELDS},
-            pipeline_runs (id, created_at, sentinel_products, source_details),
+            pipeline_runs (id, created_at, status, source_status, sentinel_products, source_details),
             event_layers (
                     id,
                     observation_id,
@@ -45,6 +45,19 @@ export async function getEventBySlug(slug){
         throw error;
     }
 
+    // Embedded PostgREST relations can be capped on large events. Fetch the complete,
+    // stably ordered layer list for those events before computing coverage or exposure.
+    if (data && data.event_layers.length >= 1000) {
+        const layers = [];
+        for (let offset=0; ; offset+=500) {
+            const batch=await supabase.from("event_layers").select("id,observation_id,mask_source,run_id,source,period,layer_type,kind,status,reason,storage_path,acquired_at,bounds,run:pipeline_runs(created_at)")
+                .eq("event_id",data.id).order("id").range(offset,offset+499);
+            if(batch.error)throw batch.error;
+            layers.push(...batch.data);
+            if(batch.data.length<500)break;
+        }
+        data.event_layers=layers;
+    }
     // null when the event does not exist or is private to someone else
     return data;
 }

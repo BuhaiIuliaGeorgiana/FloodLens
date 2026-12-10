@@ -1,3 +1,5 @@
+import {displayError} from "../utils/displayError.mjs";
+import {useCaseFilters} from "./CaseFilters";
 import {useEffect,useRef,useState} from "react";
 import {addNote,addPhoto,caseRegister,fieldNotes,fieldPhotos,openCase,photoUrl} from "../services/caseFileService";
 import {caseReportCandidates,downloadCaseReport} from "../services/caseReportService";
@@ -10,14 +12,14 @@ function ReportPanel({event,file,disabled}) {
     const [status,setStatus]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);
     async function run(fn,label) {
         setBusy(true);setError("");setStatus(label);
-        try {await fn();} catch(e){setError(e.message);} finally{setBusy(false);setStatus("");}
+        try {await fn();} catch(e){setError(displayError(e,"Datele dosarului nu au putut fi încărcate sau salvate. Reîncearcă operația."));} finally{setBusy(false);setStatus("");}
     }
     const prepare=()=>run(async()=>{const result=await caseReportCandidates(event,file);setData(result);setSelected(result.defaultKey);},"Se analizează observațiile…");
     const download=()=>run(()=>downloadCaseReport({event,file,...data,selectedKey:selected,onProgress:setStatus}),"Se pregătește raportul…");
     return <div className="case-report">
         <div className="field-section-title"><h4>Raport PDF</h4></div>
         {!data ? <button className="btn btn-secondary btn-sm" disabled={busy || disabled} onClick={prepare}><Icon name="chart" size={16}/>Pregătește raportul</button> : <>
-            {data.candidates.length ? <label className="field">Observație în timpul inundației<select disabled={busy} value={selected} onChange={e=>setSelected(e.target.value)}>
+            {data.candidates.length ? <label className="field">Observație în timpul inundației<select disabled={busy} value={selected} onChange={e=>{setSelected(e.target.value);setError("");}}>
                 {data.candidates.map((c,i)=><option key={c.pair.key} value={c.pair.key}>
                     {[sourceName(c.pair.source),utc(c.pair.acquired_at),c.error ? "straturi indisponibile" : c.result.status,
                         c.result?.wetHa>0 && "apă "+ha(c.result.wetHa),i===0 && "recomandat"].filter(Boolean).join(" · ")}</option>)}
@@ -38,14 +40,14 @@ function Detail({event,file}) {
         let stale=false;
         setLoading(true);
         Promise.all([fieldNotes(file.id),fieldPhotos(file.id)]).then(([n,p])=>{
-            if(!stale){setNotes(n);setPhotos(p);}
-        }).catch(e=>{if(!stale)setError(e.message);}).finally(()=>{if(!stale)setLoading(false);});
+            if(!stale){setNotes(n);setPhotos(p);setError("");}
+        }).catch(e=>{if(!stale)setError(displayError(e,"Datele dosarului nu au putut fi încărcate sau salvate. Reîncearcă operația."));}).finally(()=>{if(!stale)setLoading(false);});
         return ()=>{stale=true;};
     },[file.id,revision]);
     async function perform(fn) {
         if(lock.current)return;
         lock.current=true;setBusy(true);setError("");
-        try {await fn();} catch(e){setError(e.message);} finally{lock.current=false;setBusy(false);}
+        try {await fn();} catch(e){setError(displayError(e,"Datele dosarului nu au putut fi încărcate sau salvate. Reîncearcă operația."));} finally{lock.current=false;setBusy(false);}
     }
     function saveNote(e) {
         e.preventDefault();
@@ -95,13 +97,13 @@ function Detail({event,file}) {
     </article>;
 }
 
-export default function EventCaseFiles({event}) {
+export default function EventCaseFiles({event,exposures}) {
     const [data,setData]=useState(null),[client,setClient]=useState(""),[property,setProperty]=useState("");
     const [clientLimit,setClientLimit]=useState(5);
     const [active,setActive]=useState(() => new URLSearchParams(window.location.search).get("dosar") || ""),[error,setError]=useState(""),[busy,setBusy]=useState(false),[revision,setRevision]=useState(0);
     useEffect(()=>{
         let stale=false;
-        caseRegister(event.id).then(result=>{if(!stale)setData(result);}).catch(e=>{if(!stale)setError(e.message);});
+        caseRegister(event.id).then(result=>{if(!stale){setData(result);setError("");}}).catch(e=>{if(!stale)setError(displayError(e,"Datele dosarului nu au putut fi încărcate sau salvate. Reîncearcă operația."));});
         return ()=>{stale=true;};
     },[event.id,revision]);
     const requested = new URLSearchParams(window.location.search).get("dosar");
@@ -116,13 +118,14 @@ export default function EventCaseFiles({event}) {
     },[requested,data]);
     const clients=new Map((data?.eligible ?? []).map(p=>[p.client_id,p.client_name]));
     const parcels=data?.eligible.filter(p=>p.client_id===client) ?? [];
-    const file=data?.files.find(f=>f.id===active) ?? data?.files[0];
+    const {matches,controls}=useCaseFilters(data?.files,event.title,exposures);
+    const file=matches.find(f=>f.id===active) ?? matches[0];
     const [creating,setCreating]=useState(false);
     const showForm=creating || !data?.files.length;
     async function open(e) {
         e.preventDefault();setBusy(true);setError("");
         try {const id=await openCase(event.id,property);setData(await caseRegister(event.id));setActive(id);setCreating(false);}
-        catch(err){setError(err.message);}finally{setBusy(false);}
+        catch(err){setError(displayError(err,"Dosarul nu a putut fi deschis. Verifică accesul și reîncearcă."));}finally{setBusy(false);}
     }
     return <section ref={detailRef} id="dosare" className="case-register">
         <header className="register-head"><div><span className="register-location">{event.locality ?? event.title}</span>
@@ -141,7 +144,7 @@ export default function EventCaseFiles({event}) {
                     <option value="">Alege proprietatea</option>{parcels.map(p=><option key={p.property_id} value={p.property_id}>{p.property_name} · {p.locality}</option>)}</select></label>
                 <button className="btn" disabled={busy || !property}><Icon name="briefcase" size={16}/>Deschide dosarul</button>
             </form> : <p>Nicio proprietate localizată a firmei nu intersectează zona evenimentului.</p>}</>}
-            {data.files.length>0 && <nav aria-label="Dosare deschise">{data.files.map(f=>
+            {controls}{matches.length>0 && <nav aria-label="Dosare deschise">{matches.map(f=>
                 <button aria-pressed={file?.id===f.id} key={f.id} onClick={()=>setActive(f.id)}>
                     <span>{f.client_properties?.company_clients?.name}<strong>{f.client_properties?.name}</strong></span><Icon name="arrowRight" size={17}/></button>)}</nav>}
         </div>{file ? <Detail key={file.id} event={event} file={file}/> : <div className="case-placeholder"><Icon name="briefcase" size={32}/><p>Alege un dosar sau deschide unul pentru o proprietate din zonă.</p></div>}</div>}

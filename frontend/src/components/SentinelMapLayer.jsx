@@ -14,6 +14,7 @@ export async function productUrl(layer, path) {
 export function ProductFile({ product }) {
     const [error,setError] = useState("");
     async function open() {
+        setError("");
         try {
             const url = await productUrl(product, product.storage_path);
             const link = document.createElement("a");

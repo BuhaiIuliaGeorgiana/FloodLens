@@ -1,3 +1,4 @@
+import {displayError} from "../utils/displayError.mjs";
 import PropertyEditor from "../components/PropertyEditor";
 import { listProperties } from "../services/propertyService";
 import { useEffect, useState } from "react";
@@ -33,16 +34,17 @@ function Clients({company,isAdmin}) {
     }
     useEffect(() => {
         let ignore = false;
-        listProperties(company.id, isAdmin).then(data => { if (!ignore) setProperties(data); })
-            .catch(err => { if (!ignore) setPropertyError(err.message); });
+        listProperties(company.id, isAdmin).then(data => { if (!ignore) {setProperties(data);setPropertyError("");} })
+            .catch(err => { if (!ignore) setPropertyError(displayError(err,"Proprietățile nu s-au încărcat. Reîncarcă pagina.")); });
         return () => { ignore = true; };
     }, [company.id, isAdmin]);
     const [rows,setRows]=useState(null),[error,setError]=useState(""),[busy,setBusy]=useState(false);
     const [editing,setEditing]=useState(null),[revision,setRevision]=useState(0),[query,setQuery]=useState("");
     const [portfolioModal,setPortfolioModal]=useState(false);
+    const [sort,setSort]=useState("name");
     const [showArchived,setShowArchived]=useState(false);
     useEffect(()=>{let ignore=false;
-        getClients(company.id, isAdmin).then(data=>{if(!ignore)setRows(data);}).catch(err=>{if(!ignore)setError(err.message);});
+        getClients(company.id, isAdmin).then(data=>{if(!ignore){setRows(data);setError("");}}).catch(err=>{if(!ignore)setError(displayError(err,"Lista clienților nu s-a încărcat. Reîncarcă pagina."));});
         return ()=>{ignore=true;};
     },[company.id,revision,isAdmin]);
     async function action(fn) {setBusy(true);setError("");
@@ -50,7 +52,7 @@ function Clients({company,isAdmin}) {
             await fn();setEditing(null);setRevision(n=>n+1);
             window.dispatchEvent(new CustomEvent("floodlens:portfolio-updated", {detail:{companyId:company.id}}));
         } catch(err) {
-            setError(err.code === "23503" ? "Clientul are proprietăți asociate. Arhivează clientul pentru a păstra proprietățile și dosarele." : err.message);
+            setError(err.code === "23503" ? "Clientul are proprietăți asociate. Arhivează clientul pentru a păstra proprietățile și dosarele." : displayError(err,"Datele clientului nu s-au salvat. Verifică valorile și reîncearcă."));
         } finally {setBusy(false);}
     }
     const save=client=>action(()=>client.id ? updateClient(client.id,client) : addClient(company.id,client));
@@ -70,9 +72,14 @@ function Clients({company,isAdmin}) {
     const activeIds = new Set(activeRows.map(row => row.id));
     const activeProperties = (properties ?? []).filter(row => !row.archived_at && activeIds.has(row.client_id));
     const viewRows = (rows ?? []).filter(row => Boolean(row.archived_at) === showArchived);
-    const q=query.trim().toLowerCase();
-    const visible=viewRows.filter(row=>!q || [row.name,row.email,row.phone].some(v=>v?.toLowerCase().includes(q)))
-        .sort((a,b)=>a.name.localeCompare(b.name,"ro"));
+    const normalize=v=>String(v??"").normalize("NFD").replace(/\p{M}/gu,"").toLocaleLowerCase("ro");
+    const q=normalize(query.trim());
+    const counts=new Map();for(const p of properties??[])if(!p.archived_at)counts.set(p.client_id,(counts.get(p.client_id)??0)+1);
+    const visible=viewRows.filter(row=>!q || [row.name,row.email,row.phone].some(v=>normalize(v).includes(q)))
+        .sort((a,b)=>{
+            const delta=sort.startsWith("count")?(counts.get(a.id)??0)-(counts.get(b.id)??0):sort.startsWith("date")?String(a.created_at).localeCompare(String(b.created_at)):a.name.localeCompare(b.name,"ro");
+            return (sort.endsWith("-desc")?-delta:delta)||a.name.localeCompare(b.name,"ro")||a.id.localeCompare(b.id);
+        });
     return <><PageHeader eyebrow="Firmă" title={isAdmin ? "Gestionare clienți" : "Clienți"}
             description={isAdmin ? `Clienții firmei ${company.name}.` : `Clienții firmei ${company.name}. Doar administratorul îi poate modifica.`}>
             {isAdmin && !showArchived && !editing && <button className="btn" onClick={()=>setEditing(emptyClient)}><Icon name="plus" className="size-[18px]"/>Client nou</button>}
@@ -92,7 +99,7 @@ function Clients({company,isAdmin}) {
         <section className="card" aria-label="Lista clienților">
             <div className="card-header"><h2 className="card-title">{showArchived ? "Clienți arhivați" : "Lista clienților"} <span className="badge badge-muted align-middle">{viewRows.length}</span></h2>
                 {isAdmin && <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={()=>{setShowArchived(v=>!v);setSelected(null);setEditing(null);setPortfolioModal(false);setError("");}}>{showArchived ? "Clienți activi" : "Vezi arhiva"}</button>}
-                <input type="search" placeholder="Caută…" aria-label="Caută client" value={query} onChange={e=>setQuery(e.target.value)} className="max-w-60"/></div>
+                <label className="field">Ordonează<select value={sort} onChange={e=>setSort(e.target.value)}>{Object.entries({name:"Nume A–Z","name-desc":"Nume Z–A",count:"Mai puține proprietăți","count-desc":"Mai multe proprietăți",date:"Clienți mai vechi","date-desc":"Clienți noi"}).map(([v,t])=><option key={v} value={v}>{t}</option>)}</select></label><input type="search" placeholder="Caută…" aria-label="Caută client" value={query} onChange={e=>setQuery(e.target.value)} className="max-w-60"/></div>
             {!rows ? (!error && <p className="loading">Se încarcă clienții…</p>) : visible.length===0
                 ? <div className="empty">{rows.length===0 ? <><strong className="block text-deep-teal">Niciun client încă</strong>{isAdmin && "Adaugă primul client cu butonul „Client nou”."}</> : "Niciun rezultat."}</div>
                 : <div className="overflow-x-auto"><table className="table">

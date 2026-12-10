@@ -83,7 +83,7 @@ def retry_osm(event, run):
         except Exception as exc:
             logging.exception("OSM retry failed at %s for %s", stage, run["id"])
             statuses[stage] = "failed"
-            message = f"Reîncercare {stage}: {exc}"
+            message = ("Infrastructura este momentan indisponibilă." if stage == "osm" else "Produsele de expunere nu au putut fi salvate.") + " Poți relua analiza OSM."
         payload = dict(source_status=statuses, status=_compute_overall_status(statuses), message=message)
         if statuses["osm"] in ("partial","ready"):
             payload["sentinel_products"] = products

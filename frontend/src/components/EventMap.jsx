@@ -253,7 +253,8 @@ function EventMap({
                     const data = await loadGeoJson(layer);
                     return {layer, data};
                 } catch (error) {
-                    errors.push(layer.layer_type + " (" + error.message + ")");
+                    console.warn("Map layer unavailable", layer.layer_type, error);
+                    errors.push(layerLabel(layer));
                     return null;
                 }
             }
@@ -267,7 +268,7 @@ function EventMap({
             setRoads(base?.data ?? null);
             setFloods(ems.filter(Boolean));
             setRoadAnalysis(analysis.filter(Boolean));
-            if (errors.length) setError(errors.join(", "));
+            if (errors.length) setError("Unele straturi nu s-au încărcat: "+errors.join(", ")+". Reîncearcă selecția.");
             setLoading(false);
         }
 

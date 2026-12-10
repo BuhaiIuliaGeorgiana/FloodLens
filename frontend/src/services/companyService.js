@@ -6,7 +6,13 @@ async function unwrap(request) {
     return data;
 }
 
-export const getMemberships = () => unwrap(supabase.rpc("fl_my_memberships"));
+export async function getMemberships() {
+    const rows=await unwrap(supabase.rpc("fl_my_memberships"));
+    if (!rows.length) return rows;
+    const flags=await unwrap(supabase.from("companies").select("id,archived_at,deletion_pending").in("id",rows.map(r=>r.company_id)));
+    const byId=new Map(flags.map(c=>[c.id,c]));
+    return rows.map(r=>({...r,companies:{...r.companies,...byId.get(r.company_id)}}));
+}
 export const createCompany = (company, profile) => unwrap(supabase.rpc("fl_create_company", {p_company:company,p_profile:profile}));
 export const acceptInvitation = token => unwrap(supabase.rpc("fl_accept_invitation", {p_token:token.trim()}));
 export const createInvitation = (companyId,email) => unwrap(supabase.rpc("fl_create_invitation", {p_company:companyId,p_email:email.trim()}));
@@ -22,7 +28,7 @@ export const saveMemberProfile = (companyId,userId,profile) => unwrap(supabase.r
 // Angajatii au SELECT; scrierea este verificata prin RLS pentru admin.
 export function getClients(companyId, includeArchived = false) {
     const query = supabase.from("company_clients")
-        .select("id,name,email,phone,archived_at").eq("company_id", companyId);
+        .select("id,name,email,phone,created_at,archived_at").eq("company_id", companyId);
     return unwrap(includeArchived ? query : query.is("archived_at", null));
 }
 export const setClientArchived = (companyId, id, archived) => unwrap(supabase.from("company_clients")

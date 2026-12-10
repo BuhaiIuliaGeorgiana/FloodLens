@@ -55,6 +55,9 @@ def can_process(event: dict, user_id: str) -> bool:
     company_id = event.get("company_id")
     if not company_id:
         return event.get("created_by") == user_id
+    active = supabase.table("companies").select("id").eq("id", company_id).is_("archived_at", "null").limit(1).execute().data
+    if not active:
+        return False
     # Verificăm asocierea și profilul înainte să folosim accesul privilegiat.
     membership = (supabase.table("company_members").select("role")
                   .eq("company_id", company_id).eq("user_id", user_id).limit(1).execute().data)
@@ -114,6 +117,8 @@ def compare_observations(event_id: UUID, request: EvolutionRequest,
     event = get_event(event_id)
     if not event or not can_read(event, authorization):
         raise HTTPException(404, "Eveniment indisponibil sau acces refuzat.")
+    if event.get("company_id") and not supabase.table("companies").select("id").eq("id", event["company_id"]).is_("archived_at","null").limit(1).execute().data:
+        raise HTTPException(409, "Firma este arhivată. Comparațiile noi sunt suspendate.")
     ids = [str(request.first_layer_id), str(request.second_layer_id)]
     layers = (supabase.table("event_layers")
               .select("id,source,layer_type,status,storage_path,observation_id,acquired_at,run_id")
@@ -248,3 +253,36 @@ def search_event_clients(
         )
     except ExposureDataError as exc:
         raise HTTPException(502, str(exc)) from exc
+
+
+@app.post("/companies/{company_id}/finish-removal")
+def finish_company_removal(company_id: UUID, authorization: str | None = Header(default=None)):
+    """Resume a database-authorized deletion. Each completed storage batch is durable."""
+    from .config import STORAGE_BUCKET
+    uid = authenticated_user(authorization)
+    cid = str(company_id)
+    member = (supabase.table("company_members").select("role").eq("company_id", cid)
+              .eq("user_id", uid).eq("role", "admin").limit(1).execute().data)
+    pending = supabase.table("companies").select("id").eq("id", cid).eq("deletion_pending", True).limit(1).execute().data
+    if not member or not pending:
+        raise HTTPException(404, "Ștergerea nu este disponibilă.")
+    if STORAGE_BUCKET != "public-demo-layers":
+        raise HTTPException(409, "Depozitul de straturi necesită verificarea administratorului.")
+    try:
+        # Keep requests bounded. The UI can resume after a disconnect or backend restart.
+        previous = None
+        for _ in range(5):
+            batch = supabase.rpc("fl_company_files", {"p_company":cid}).order("bucket").order("object_name").limit(100).execute().data
+            if not batch:
+                supabase.rpc("fl_finish_company_deletion", {"p_company":cid}).execute()
+                return {"complete":True}
+            if batch == previous:
+                raise RuntimeError("Storage did not remove the requested objects")
+            previous = batch
+            for bucket in {row["bucket"] for row in batch}:
+                supabase.storage.from_(bucket).remove([row["object_name"] for row in batch if row["bucket"] == bucket])
+        return {"complete":False}
+    except Exception as exc:
+        import logging
+        logging.exception("Company cleanup incomplete for %s",cid)
+        raise HTTPException(503,"Ștergerea este în curs. Reia curățarea pentru fișierele rămase.") from exc
