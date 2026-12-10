@@ -24,7 +24,8 @@ export async function eventProperties(eventId, companyId) {
     for (let start = 0; start < eligible.length; start += 50) {
         const ids = eligible.slice(start, start + 50).map(row => row.property_id);
         properties.push(...await readResult(supabase.from("client_properties")
-            .select("*,company_clients(name,email,phone)").eq("company_id", companyId).in("id", ids)));
+            .select("*,company_clients!inner(name,email,phone)").eq("company_id", companyId)
+            .is("archived_at", null).is("company_clients.archived_at", null).in("id", ids)));
     }
     const byId = new Map(properties.map(row => [row.id, row]));
     return eligible.map(row => byId.get(row.property_id)).filter(Boolean);

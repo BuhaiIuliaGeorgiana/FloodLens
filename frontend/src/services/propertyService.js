@@ -7,8 +7,15 @@ export async function readResult(request) {
     return data;
 }
 
-export const listProperties = (companyId) => readResult(supabase.from("client_properties")
-    .select("*,company_clients(name,email,phone)").eq("company_id", companyId).order("name"));
+export function listProperties(companyId, includeArchived = false) {
+    const query = supabase.from("client_properties")
+        .select("*,company_clients!inner(name,email,phone,archived_at)")
+        .eq("company_id", companyId).order("name");
+    return readResult(includeArchived ? query : query.is("archived_at", null).is("company_clients.archived_at", null));
+}
+export const setPropertyArchived = (companyId, id, archived) => readResult(supabase.from("client_properties")
+    .update({archived_at: archived ? new Date().toISOString() : null})
+    .eq("company_id", companyId).eq("id", id).select("id").single());
 
 export function saveProperty(companyId, clientId, id, values) {
     const table = supabase.from("client_properties");
