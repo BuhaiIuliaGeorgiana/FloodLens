@@ -44,6 +44,7 @@ def test_retry_real_extract_and_exposure(monkeypatch):
     assert {row["layer_type"] for row in inserted} == {
         "road_affected", "road_nodata", "road_report_csv", "road_report_pdf", "road_summary"
     }
+    assert all(row["kind"] == "document" and row["bounds"] is None for row in inserted if row["layer_type"] in {"road_report_pdf","road_report_csv","road_summary"})
     assert all(row["observation_id"] == "s1" and row["run_id"] == RUN["id"]
                for row in inserted + refreshed)
     payload = db.table.return_value.update.call_args.args[0]
@@ -62,7 +63,7 @@ def test_retry_failure_preserves_manifest(monkeypatch):
     payload = db.table.return_value.update.call_args.args[0]
     assert "sentinel_products" not in payload
     assert payload["source_status"] == RUN["source_status"]
-    assert "timeout" in payload["message"]
+    assert "relua analiza OSM" in payload["message"]
 
 
 def test_repeated_submission_schedules_one_job(monkeypatch):

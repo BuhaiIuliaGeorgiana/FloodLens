@@ -1,3 +1,4 @@
+import {displayError} from "../utils/displayError.mjs";
 import {makeDossier} from "../utils/propertyDossier.mjs";
 import { useEffect, useMemo, useState } from "react";
 import { addressOf, loadLayerPolygons as loadLayer } from "../services/propertyService";
@@ -23,6 +24,8 @@ export default function EventPropertyAnalysis({ event, day = "all", daily, onMar
     const [files, setFiles] = useState(null);
     const [analysis, setAnalysis] = useState(null);
     const [limit, setLimit] = useState(5);
+    const [ordering,setOrdering]=useState("name");
+    const [portfolioError,setPortfolioError]=useState(""),[reportsError,setReportsError]=useState("");
     const [filter, setFilter] = useState("");
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
@@ -30,9 +33,9 @@ export default function EventPropertyAnalysis({ event, day = "all", daily, onMar
     useEffect(() => {
         let ignore = false;
         const reloadProperties = () => eventProperties(event.id, event.company_id).then(value => {
-            if (!ignore) setProperties(value);
+            if (!ignore) {setProperties(value);setPortfolioError("");}
         })
-            .catch(err => { if (!ignore) setError(err.message); });
+            .catch(err => { if (!ignore) setPortfolioError(displayError(err,"Portofoliul nu s-a încărcat. Reîncarcă evenimentul.")); });
         const onPortfolioUpdated = update => {
             if (update.detail?.companyId === event.company_id) reloadProperties();
         };
@@ -47,8 +50,8 @@ export default function EventPropertyAnalysis({ event, day = "all", daily, onMar
     // Reîncărcăm fișierele și când alte analize ale evenimentului salvează un raport.
     useEffect(() => {
         let ignore = false;
-        listReports(event).then(value => { if (!ignore) setFiles(value); })
-            .catch(err => { if (!ignore) setError(err.message); });
+        listReports(event).then(value => { if (!ignore) {setFiles(value);setReportsError("");} })
+            .catch(err => { if (!ignore) setReportsError(displayError(err,"Lista rapoartelor nu s-a încărcat. Reîncearcă.")); });
         return () => { ignore = true; };
     }, [event, reportsVersion]);
 
@@ -92,16 +95,22 @@ export default function EventPropertyAnalysis({ event, day = "all", daily, onMar
             anchor.download = "FloodLens-"+row.id+"-"+(observation.day ?? utcDay(observation.acquired_at))+".pdf";
             anchor.click();
             setTimeout(() => URL.revokeObjectURL(url), 30000);
-        } catch (err) { setError(err.message); }
+        } catch (err) { setError(displayError(err,"Raportul nu s-a descărcat. Verifică accesul și reîncearcă.")); }
         finally { setBusy(false); }
     }
 
     useEffect(() => {
-        onMarkers({ eventId: event.id, rows });
+        onMarkers({ eventId: event.id, runId: observation?.run_id, day, rows });
         return () => onMarkers(null);
-    }, [event.id, rows, onMarkers]);
+    }, [event.id, day, observation?.run_id, rows, onMarkers]);
 
-    const visible = rows.filter(row => !filter || row.status === filter);
+    const affectedCounts=new Map(),counts=new Map();
+    for(const row of rows){counts.set(row.client_id,(counts.get(row.client_id)??0)+1);if(row.status==="Potențial afectată")affectedCounts.set(row.client_id,(affectedCounts.get(row.client_id)??0)+1);}
+    const visible = rows.filter(row => !filter || row.status === filter).sort((a,b)=>{
+        const delta=ordering==="affected"?(affectedCounts.get(b.client_id)??0)-(affectedCounts.get(a.client_id)??0):
+            ordering==="count"?counts.get(b.client_id)-counts.get(a.client_id):0;
+        return delta || String(a.company_clients?.name).localeCompare(String(b.company_clients?.name),"ro") || a.client_id.localeCompare(b.client_id) || a.id.localeCompare(b.id);
+    });
     const clientIds = [...new Set(visible.map(row => row.client_id))];
     const displayed = new Set(clientIds.slice(0, limit));
     async function exportAnalysis() {
@@ -114,7 +123,7 @@ export default function EventPropertyAnalysis({ event, day = "all", daily, onMar
                     observation.source, observation.observations?.map(o=>o.acquired_at).join(", ") ?? observation.acquired_at, observation.observation_id,row.reason]));
             setFiles(await listReports(event));
         } catch (err) {
-            setError(err.message);
+            setError(displayError(err,"Raportul nu s-a descărcat. Verifică accesul și reîncearcă."));
         } finally {
             setBusy(false);
         }
@@ -122,7 +131,7 @@ export default function EventPropertyAnalysis({ event, day = "all", daily, onMar
 
     return <>
         <section className="card grid gap-3">
-            <h2>Expunerea proprietăților</h2>
+            <h2>Expunerea proprietăților</h2>{portfolioError&&<p role="alert">{portfolioError}</p>}{reportsError&&<p role="alert">{reportsError}</p>}
             {!observations.length ? <p>Analiză indisponibilă. Pentru data afișată pe hartă este necesară o observație cu extinderea inundației și acoperirea validă.</p> :
                 day !== "all" ? <p>Expunere pentru {day} UTC · {daily?.observations ? daily.observations.length+" observații analizate" : daily?.error ? "analiză indisponibilă" : "se pregătesc observațiile"}</p> :
                 <label className="field">Observație<select disabled={busy} value={observation?.key ?? ""} onChange={e => {
@@ -135,6 +144,7 @@ export default function EventPropertyAnalysis({ event, day = "all", daily, onMar
             {current?.error && <p role="alert">{current.error}</p>}
             {current && !current.error && properties && <>
                 <p>Rezultatele folosesc conturul confirmat al terenului sau, pentru proprietăți punctuale, poziția confirmată. Apa vizibilă în apropiere poate fi în afara proprietății.</p>
+                <label className="field">Ordonează clienții pentru selecția de pe hartă<select value={ordering} onChange={e=>{setOrdering(e.target.value);setLimit(5);}}><option value="name">Nume A–Z</option><option value="affected">Mai multe proprietăți potențial afectate</option><option value="count">Mai multe proprietăți</option></select></label>
                 <label className="field">Rezultat<select value={filter} onChange={e => { setFilter(e.target.value); setLimit(5); }} disabled={busy}>
                     <option value="">Toate categoriile</option>
                     {categories.map(category => <option key={category}>{category}</option>)}
@@ -159,7 +169,7 @@ export default function EventPropertyAnalysis({ event, day = "all", daily, onMar
             <ul className="grid gap-3">{files?.map(file => <li key={file.id}>
                 <strong>{file.name}</strong> · {REPORT_LABELS[file.report_type] ?? file.report_type}
                 <p>Generat {formatDate(file.created_at)}{file.acquired_at && ` · Observație ${file.source} ${formatDate(file.acquired_at)}`}</p>
-                <button className="btn btn-secondary btn-sm" onClick={() => downloadReport(file).catch(err => setError(err.message))}>Descarcă</button>
+                <button className="btn btn-secondary btn-sm" onClick={() => downloadReport(file).catch(err => setError(displayError(err,"Raportul nu s-a descărcat. Verifică accesul și reîncearcă.")))}>Descarcă</button>
             </li>)}</ul>
         </section>
     </>;

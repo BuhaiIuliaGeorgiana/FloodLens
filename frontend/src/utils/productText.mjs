@@ -1,0 +1,52 @@
+export const sourceText = (key) =>
+    ({
+        sentinel1: "Sentinel-1",
+        sentinel2: "Sentinel-2",
+        osm: "OpenStreetMap",
+        osm_exposure: "Expunere OSM",
+        water_depth: "Adâncime estimată",
+        exposure: "Expunerea infrastructurii",
+        ems: "Copernicus EMS",
+    })[key] ?? key;
+export const statusText = (key) =>
+    ({
+        available: "Disponibil",
+        unavailable: "Indisponibil",
+        queued: "În așteptare",
+        pending: "În așteptare",
+        ready: "Finalizat",
+        processing: "În procesare",
+        partial: "Parțial",
+        failed: "Eșuat",
+        waiting_for_data: "Date insuficiente",
+    })[key] ?? key;
+export const productText = (key) =>
+    ({
+        satellite_image: "Imagine satelitară",
+        true_colour: "Culori naturale",
+        mndwi: "MNDWI",
+        ndwi: "NDWI",
+        flood_extent: "Extindere potențial inundată",
+        valid_coverage: "Acoperire validă",
+        valid_mask: "Mască de acoperire",
+        flood_mask: "Mască de inundație",
+        flood_mask_raw: "Mască radar brută",
+        roads: "Drumuri",
+        buildings: "Clădiri",
+        road_segments: "Segmente de drum",
+        road_report_pdf: "Raport PDF",
+        road_report_csv: "Raport CSV",
+        road_summary: "Rezumat drumuri",
+        road_nodata: "Drumuri fără acoperire",
+        road_affected: "Drumuri potențial afectate",
+        water_depth: "Adâncime estimată",
+        water_depth_m: "Adâncime estimată",
+        exposure_summary: "Rezumat expunere",
+        exposed_buildings: "Clădiri expuse",
+        exposed_roads: "Drumuri expuse",
+        ems_reference: "Referință EMS",
+        quality_flags: "Indicatori de calitate",
+        comparison_valid_coverage: "Acoperire comună",
+        landcover_limitations: "Limitări ale terenului",
+        flood_extent_agreement: "Acord între polarizări",
+    })[key] ?? key?.replaceAll("_", " ");

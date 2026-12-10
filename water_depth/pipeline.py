@@ -51,7 +51,7 @@ def process_water_depth(event, flood_mask_ee_image, output_dir):
         surface = estimate_continuous_wsl(mask, dem, aoi, scale=scale)
         depth = calculate_fine_water_depth(surface, dem, mask)
         path = folder / "water_depth_m.tif"
-        if export_depth_geotiff(depth.clip(aoi), aoi, path, scale, crs, grid=grid, tags=provenance):
+        if export_depth_geotiff(depth.clip(aoi), aoi, path, scale, crs, grid=grid, tags=provenance, flood_mask=mask):
             result.update(status="SUCCESS", files={"water_depth_geotiff": str(path)})
         else:
             result["message"] = "Masca și modelul de elevație nu au produs estimări valide peste 1 cm."

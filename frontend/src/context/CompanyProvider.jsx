@@ -23,8 +23,9 @@ export default function CompanyProvider({children}) {
     useEffect(()=>{ refresh().catch(()=>{}); return ()=>{sequence.current++;}; },[refresh]);
     // Ignoram raspunsurile pentru sesiunea anterioara.
     const rows=userId && state.owner===userId ? state.rows : [];
-    const membership=rows.find(row=>row.company_id===selected) ?? rows[0] ?? null;
-    return <CompanyContext.Provider value={{memberships:rows,membership,company:membership?.companies ?? null,
+    const active=rows.filter(r=>!r.companies.archived_at);
+    const membership=active.find(row=>row.company_id===selected) ?? active[0] ?? null;
+    return <CompanyContext.Provider value={{archives:rows.filter(r=>r.role==="admin" && r.companies.archived_at),memberships:active,membership,company:membership?.companies ?? null,
         isAdmin:membership?.role==="admin",loading:Boolean(userId && (state.owner!==userId || state.loading)),
         error:userId && state.owner===userId ? state.error : "",selectCompany:setSelected,refresh}}>{children}</CompanyContext.Provider>;
 }

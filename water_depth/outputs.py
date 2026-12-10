@@ -7,14 +7,17 @@ import requests
 from sentinel1.earth_engine import NODATA, download_stack
 
 
-def export_depth_geotiff(depth_image, aoi, filepath, scale=10, crs="EPSG:4326", *, grid=None, tags=None):
+def export_depth_geotiff(depth_image, aoi, filepath, scale=10, crs="EPSG:4326", *, grid=None, tags=None, flood_mask=None):
     """Write float32 metres atomically. Return False when there are no positive estimates."""
     path = Path(filepath)
     temporary = path.with_suffix(".tmp.tif")
     image = depth_image.unmask(NODATA).toFloat()
     try:
         if grid is not None:
-            values = download_stack(image, grid, band_count=1)[0]
+            if flood_mask is not None:
+                image = image.addBands(flood_mask.unmask(NODATA).toFloat().rename("source_flood"))
+            stack = download_stack(image, grid, band_count=2 if flood_mask is not None else 1)
+            values = stack[0]
             valid = grid["inside"] & np.isfinite(values) & (values > 0.01)
             if not valid.any():
                 return False
@@ -26,6 +29,13 @@ def export_depth_geotiff(depth_image, aoi, filepath, scale=10, crs="EPSG:4326", 
                 dst.set_band_unit(1, "m")
                 if tags:
                     dst.update_tags(**tags)
+                if flood_mask is not None:
+                    from backend.raster_metrics import row_areas
+                    mask = stack[1]
+                    known = grid["inside"] & ((mask == 0) | (mask == 1))
+                    if known.any():
+                        missing = known & (mask == 1) & ~valid
+                        dst.update_tags(flood_without_depth_ha=float((missing.sum(axis=1,keepdims=True)*row_areas(dst)).sum()))
         else:
             # Standalone callers can specify their own resolution and CRS.
             url = image.getDownloadURL(dict(region=aoi, scale=scale, crs=crs, format="GEO_TIFF"))

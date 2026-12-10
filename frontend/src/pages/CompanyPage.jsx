@@ -1,3 +1,4 @@
+import CompanyArchive from "../components/CompanyArchive";
 import {Link} from "react-router";
 import {useCompany} from "../hooks/useCompany";
 import {useCompanyDetails} from "../hooks/useCompanyDetails";
@@ -13,5 +14,5 @@ export default function CompanyPage() {
             <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(220px,100%),1fr))] gap-x-8 gap-y-5">{fields.map(([key,label])=><div key={key}>
                 <dt className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">{label}</dt>
                 <dd className={data[key] ? "break-words font-medium" : "italic text-muted"}>{data[key] || "Necompletat"}</dd></div>)}</dl>}
-        </section></>;
+        </section>{isAdmin&&<CompanyArchive company={company}/>}</>;
 }

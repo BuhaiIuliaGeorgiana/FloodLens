@@ -1,3 +1,4 @@
+import {displayError} from "../utils/displayError.mjs";
 import RunJournal from "./RunJournal";
 import SentinelDetails from "./SentinelDetails";
 import { useState, useEffect, useRef } from "react";
@@ -45,6 +46,9 @@ function ProcessingPanel({ eventId, canStart, onRunFinished, history = [] }){
     const [starting,setStarting] = useState(false);
     const [error,setError] = useState("");
 
+    const [submitError,setSubmitError] = useState("");
+    const [notice,setNotice] = useState("");
+    useEffect(()=>{if(!notice)return;const t=setTimeout(()=>setNotice(""),4000);return ()=>clearTimeout(t);},[notice]);
     const onRunFinishedRef = useRef(onRunFinished);
     const submitLock = useRef(false);
     const [revision, setRevision] = useState(0);
@@ -76,6 +80,7 @@ function ProcessingPanel({ eventId, canStart, onRunFinished, history = [] }){
                 const nowActive = data && ACTIVE_STATUSES.includes(data.status);
 
                 if(wasActive && !nowActive){
+                    setSubmitError("");setNotice("Rezultatele rulării au fost actualizate.");
                     onRunFinishedRef.current?.();
                 }
 
@@ -86,7 +91,7 @@ function ProcessingPanel({ eventId, canStart, onRunFinished, history = [] }){
                 }
             }catch(err){
                 if(!ignore){
-                    setError(err.message);
+                    console.error("Pipeline status",err);setError(displayError(err,"Starea rulării nu s-a încărcat. Verifică din nou."));
                     if (ACTIVE_STATUSES.includes(previousStatus.current)) timer = setTimeout(loadRun, POLL_INTERVAL_MS);
                 }
             }finally{
@@ -110,7 +115,7 @@ function ProcessingPanel({ eventId, canStart, onRunFinished, history = [] }){
         if (submitLock.current || loading || isActive || !canStart) return;
         submitLock.current = true;
         setError("");
-        setStarting(true);
+        setSubmitError("");setStarting(true);
 
         try{
             const runId = await startProcessing(eventId, osmRunId);
@@ -126,7 +131,7 @@ function ProcessingPanel({ eventId, canStart, onRunFinished, history = [] }){
                 created_at: new Date().toISOString(),
             });
         }catch(err){
-            setError(err.message);
+            console.error("Pipeline submission",err);setSubmitError(displayError(err,"Procesarea nu a pornit. Verifică starea și reîncearcă."));
         }finally{
             submitLock.current = false;
             setRevision(n => n + 1);
@@ -143,7 +148,7 @@ function ProcessingPanel({ eventId, canStart, onRunFinished, history = [] }){
                 <button
                     className="btn justify-self-start"
                     onClick={() => handleProcess()}
-                    disabled={!isPipelineConfigured || starting || isActive || loading || Boolean(error)}
+                    disabled={!isPipelineConfigured || starting || isActive || loading}
                 >
                     {starting
                         ? "Se pornește…"
@@ -175,12 +180,12 @@ function ProcessingPanel({ eventId, canStart, onRunFinished, history = [] }){
                         </ul>
                     )}
 
-                    {run.message && <p>{run.message}</p>}
+                    {run.message && <p>{displayError(run.message,"Rularea conține rezultate incomplete. Consultă starea fiecărei surse.")}</p>}
                 </div>
             )}
 
             <button type="button" className="btn btn-secondary justify-self-start" disabled={loading || starting}
-                onClick={() => {setLoading(true); setRevision(n => n + 1);}}>Verifică starea</button>
+                onClick={() => {setError(""); setLoading(true); setRevision(n => n + 1);}}>Verifică starea</button>
             {run && <RunJournal latest={run} history={history} statusLabels={STATUS_LABELS} sourceLabels={SOURCE_LABELS}/>}
             <SentinelDetails details={run?.source_details}/>
             {run && !isActive && !Object.keys(run.source_details ?? {}).length && <p>Detaliile Sentinel nu au fost salvate pentru această rulare.</p>}
@@ -194,7 +199,7 @@ function ProcessingPanel({ eventId, canStart, onRunFinished, history = [] }){
                 <p>Configurează VITE_PIPELINE_URL pentru a porni procesarea.</p>
             )}
 
-            {error && <p role="alert">{error}</p>}
+            {error && <p role="alert">{error}</p>}{submitError && <p role="alert">{submitError}</p>}{notice && <p role="status">{notice}</p>}
         </section>
     );
 }

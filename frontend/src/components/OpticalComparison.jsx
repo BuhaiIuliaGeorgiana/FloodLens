@@ -1,3 +1,4 @@
+import OpticalReading from "./OpticalReading";
 import {useEffect,useMemo,useState} from "react";
 import {productUrl} from "./SentinelMapLayer";
 import {commonView,modes,opticalScenes} from "../utils/opticalScenes.mjs";
@@ -46,21 +47,21 @@ export default function OpticalComparison({event,products,layers,quality}) {
     const [a,setA]=useState(""),[b,setB]=useState(""),[mode,setMode]=useState("rgb"),[split,setSplit]=useState(50);
     const left=scenes.find(s=>s.id===a) ?? scenes[0], others=scenes.filter(s=>s!==left);
     const right=others.find(s=>s.id===b) ?? others.at(-1);
+    const incompatible=mode!=="rgb" && left?.index && right?.index && left.index.layer.palette!==right.index.layer.palette;
     const missing=[left,right].filter(s=>s && !s[mode]);
     return <section className="card grid gap-3"><h2>Compară observațiile Sentinel-2</h2>
         <p>Alege o scenă de referință și o observație din timpul sau de după eveniment. Deplasează linia pentru a urmări schimbările.</p>
         <div className="flex flex-wrap gap-2">{Object.entries(modes).map(([key,label])=><button type="button" className={key===mode?"btn":"btn btn-secondary"} aria-pressed={key===mode} key={key} onClick={()=>setMode(key)}>{label}</button>)}</div>
         {left && <div className="grid gap-3 sm:grid-cols-2"><SceneSelector title="Stânga" scene={left} options={scenes} onChange={setA} event={event} quality={quality}/>
             {right && <SceneSelector title="Dreapta" scene={right} options={others} onChange={setB} event={event} quality={quality}/>}</div>}
-        {!left ? <p>Rularea nu conține previzualizări Sentinel-2 cu data și poziția cunoscute.</p> : missing.length ?
+        {!left ? <p>Rularea nu conține previzualizări Sentinel-2 cu data și poziția cunoscute.</p> : incompatible ? <p>Paletele celor două produse diferă. Actualizează previzualizările arhivate pentru a compara indicii.</p> : missing.length ?
             <p role="status">{modes[mode]} · produs indisponibil pentru {missing.map(s=>format(s.stamp)).join(", ")}.</p> :
             <Frame key={[mode,left.id,right?.id].join("|")} left={left[mode]} right={right?.[mode]} split={split} setSplit={setSplit}/>}
         {left && !right && <p>O singură achiziție disponibilă.</p>}
         {mode==="rgb" ? <p>Culorile naturale arată vegetația, construcțiile, solul și apa vizibile la momentul trecerii satelitului.</p> :
             <div><p><strong>MNDWI = (Green − SWIR) / (Green + SWIR)</strong></p><p>Benzile verde și infraroșu de undă scurtă ajută la delimitarea apei. O valoare mai mare sugerează un semnal de apă mai puternic.</p>
-            <div aria-label="Scară MNDWI între minus unu și plus unu" style={{maxWidth:320,background:"linear-gradient(90deg,#aa8237,#559e99,#00b9fa)",height:10}}/>
-            <div style={{maxWidth:320,display:"flex",justifyContent:"space-between"}}><span>−1</span><span>0</span><span>+1</span></div>
             {mode==="water" && <p><strong style={{color:"#0c76be"}}>Albastru</strong> · apă detectată automat la MNDWI &gt; 0,1. Poate include lacuri și râuri permanente. Masca de inundație potențială verifică și creșterea indicelui față de referință.</p>}</div>}
+        <OpticalReading left={left} right={right} mode={mode}/>
         <small>Gri deschis · fără observație validă. Norii și umbrele pot limita analiza. Verifică extinderea inundației, acoperirea validă și expunerea parcelei înainte de constatarea pe teren.</small>
     </section>;
 }

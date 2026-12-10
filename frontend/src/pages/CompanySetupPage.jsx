@@ -1,3 +1,4 @@
+import CompanyArchive from "../components/CompanyArchive";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { createCompany } from "../services/companyService";
@@ -10,7 +11,7 @@ import PageHeader from "../components/PageHeader";
 export default function CompanySetupPage() {
     const [details,setDetails]=useState(emptyCompany), [profile,setProfile]=useState(emptyProfile);
     const [error,setError]=useState(""), [busy,setBusy]=useState(false);
-    const {refresh,selectCompany}=useCompany(); const {user}=useAuth(); const navigate=useNavigate();
+    const {refresh,selectCompany,archives}=useCompany(); const {user}=useAuth(); const navigate=useNavigate();
     async function save(event) {
         event.preventDefault(); setBusy(true); setError("");
         try { const id=await createCompany(details,profile); selectCompany(id); await refresh(); navigate("/dashboard"); }
@@ -20,6 +21,7 @@ export default function CompanySetupPage() {
             description={`Completează firma și profilul tău de administrator. Contul folosit: ${user.email}`}>
             <Link to="/join" className="btn btn-secondary"><Icon name="mail" className="size-[18px]"/>Am o invitație</Link>
         </PageHeader>
+        {archives?.map(r=><CompanyArchive key={r.company_id} company={r.companies}/>)}
         <form onSubmit={save} className="grid gap-5">
             <section className="card"><CompanyFields value={details} onChange={setDetails} disabled={busy}/></section>
             <section className="card"><MemberProfileFields value={profile} onChange={setProfile} disabled={busy} legend="Profilul administratorului"/></section>

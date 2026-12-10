@@ -1,5 +1,7 @@
 """Publish additional Sentinel products separately from the primary exposure layers."""
 import logging
+import rasterio
+from .raster_metrics import depth_summary, optical_change
 from pathlib import Path
 
 from .supabase_client import supabase
@@ -62,7 +64,11 @@ def optical_preview(path, kind):
             if kind == "true_colour":
                 lo, hi = (0, 255) if src.dtypes[0] == "uint8" else np.percentile(data[:, valid], (2, 98))
                 rgba[valid, :3] = (255 * np.clip((data[:, valid].T - lo) / max(hi-lo, 1e-6), 0, 1)).astype("uint8")
-            elif kind in {"ndwi", "mndwi"}:
+            elif kind == "mndwi":
+                stops = np.linspace(-0.5, 0.5, 4)
+                colours = [(165,42,42),(255,255,0),(0,255,255),(0,0,255)]
+                rgba[valid, :3] = np.column_stack([np.interp(data[0,valid], stops, channel) for channel in zip(*colours)])
+            elif kind == "ndwi":
                 scale = np.clip((data[0, valid] + 1) / 2, 0, 1)
                 rgba[valid, :3] = np.column_stack((170*(1-scale), 130+55*scale, 55+195*scale))
             elif kind == "detected_water":
@@ -71,7 +77,7 @@ def optical_preview(path, kind):
             else:
                 valid &= data[0] == 1
                 rgba[valid, :3] = (30, 115, 215) if kind == "flood_mask" else (50, 165, 105)
-            rgba[valid, 3] = 255 if kind == "true_colour" else 220
+            rgba[valid, 3] = 255 if kind in ("true_colour","mndwi") else 220
         bounds = list(transform_bounds(vrt.crs, "EPSG:4326", *vrt.bounds))
     png = path.with_name(path.stem + ("_water.png" if kind == "detected_water" else "_map.png"))
     Image.fromarray(rgba).save(png)
@@ -95,14 +101,25 @@ def publish_products(event_id, run_id, s1, s2, osm=None, depth=None):
             mime = {".png":"image/png", ".geojson":"application/geo+json", ".tif":"image/tiff"}[path.suffix.lower()]
             store(path, key, mime)
             product["storage_path"] = key
+            if source == "water_depth":
+                with rasterio.open(path) as src:
+                    product["depth_stats"] = depth_summary(src)
             if source == "sentinel2":
                 png, bounds = optical_preview(path, kind)
                 store(png, f"{folder}/{png.name}", "image/png")
                 product.update(preview_path=f"{folder}/{png.name}", bounds=bounds)
                 if kind == "mndwi":
+                    product["palette"] = "homepage"
                     water, _ = optical_preview(path, "detected_water")
                     store(water, f"{folder}/{water.name}", "image/png")
                     product["water_preview_path"] = f"{folder}/{water.name}"
+                    before = (s2.get("files") or {}).get("before_mndwi")
+                    baseline = ((s2.get("metadata") or {}).get("scenes") or {}).get("before") or {}
+                    if before and item.get("period") != "before" and baseline.get("id"):
+                        with rasterio.open(before) as a, rasterio.open(path) as b:
+                            product["comparison"] = optical_change(a,b)
+                        product["reference_id"] = baseline["id"]
+
         except Exception:
             logging.exception("Optional Sentinel product failed: %s %s", kind, run_id)
             product["warning"] = "Previzualizarea sau fișierul nu a putut fi publicat."

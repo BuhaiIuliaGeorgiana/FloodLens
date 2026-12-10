@@ -88,9 +88,9 @@ OBSERVATION_LAYER_KINDS = {
     "road_segments": "geojson",
     "road_affected": "geojson",
     "road_nodata": "geojson",
-    "road_report_pdf": "image",
-    "road_report_csv": "image",
-    "road_summary": "geojson",
+    "road_report_pdf": "document",
+    "road_report_csv": "document",
+    "road_summary": "document",
 }
 
 
@@ -312,6 +312,7 @@ def export_results(
                 )
                 raw_layer_type = item.get("layer_type") or item.get("type") or local_path.stem
                 layer_type = _normalize_layer_type(raw_layer_type, source, kind)
+                kind = OBSERVATION_LAYER_KINDS.get(layer_type, kind) if layer_type.startswith("road_") else kind
                 storage_folder = f"{slug}/{source}/{date_folder}"
                 if source == "water_depth":
                     storage_folder += f"/{run_id}"
@@ -328,7 +329,7 @@ def export_results(
             elif key in existing:
                 continue
 
-            bounds = item.get("bounds")
+            bounds = None if kind == "document" else item.get("bounds")
             upload_path = local_path
             if kind == "image" and local_path.suffix.lower() in (".tif", ".tiff"):
                 if any(flag in local_path.stem.lower() for flag in ("valid_mask", "quality_flags")):
