@@ -67,6 +67,7 @@ function AppShell() {
                 {companyReady && <>
                     <NavItem to="/company" icon="building" end>Date firmă</NavItem>
                     <NavItem to="/company/events" icon="map">Evenimente firmă</NavItem>
+                    <NavItem to="/company/dosare" icon="briefcase">Dosarele firmei</NavItem>
                     <NavItem to="/company/clients" icon="briefcase">{isAdmin ? "Gestionare clienți" : "Clienți"}</NavItem>
                     {isAdmin && <>
                         <NavItem to="/company/employees" icon="users">Angajați</NavItem>

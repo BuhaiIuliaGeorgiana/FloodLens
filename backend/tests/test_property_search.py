@@ -83,6 +83,12 @@ def test_search_response_uses_existing_property_fields_and_returns_no_data_expli
             self.filters[field] = value
             return self
 
+        def order(self, _field):
+            return self
+
+        def range(self, _start, _end):
+            return self
+
         def in_(self, field, values):
             self.filters[field] = values
             return self
@@ -112,6 +118,7 @@ def test_search_response_uses_existing_property_fields_and_returns_no_data_expli
                         "latitude": 45.6005,
                         "location_verified": True,
                     },
+                    {**PROPERTIES[0], "id":"outside", "longitude":21, "latitude":46},
                 ],
                 "event_layers": [],
             }[name]
@@ -132,6 +139,7 @@ def test_search_response_uses_existing_property_fields_and_returns_no_data_expli
         20,
         db=Database(),
     )
+    assert [row["id"] for row in result["results"][0]["properties"]] == [PROPERTIES[0]["id"]]
     property_result = result["results"][0]["properties"][0]
     assert result["event_id"] == "event-1"
     assert property_result["bbox"] == [27.8, 45.6, 27.801, 45.601]

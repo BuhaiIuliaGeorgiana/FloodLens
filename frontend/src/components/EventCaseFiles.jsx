@@ -97,12 +97,23 @@ function Detail({event,file}) {
 
 export default function EventCaseFiles({event}) {
     const [data,setData]=useState(null),[client,setClient]=useState(""),[property,setProperty]=useState("");
-    const [active,setActive]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false),[revision,setRevision]=useState(0);
+    const [clientLimit,setClientLimit]=useState(5);
+    const [active,setActive]=useState(() => new URLSearchParams(window.location.search).get("dosar") || ""),[error,setError]=useState(""),[busy,setBusy]=useState(false),[revision,setRevision]=useState(0);
     useEffect(()=>{
         let stale=false;
         caseRegister(event.id).then(result=>{if(!stale)setData(result);}).catch(e=>{if(!stale)setError(e.message);});
         return ()=>{stale=true;};
     },[event.id,revision]);
+    const requested = new URLSearchParams(window.location.search).get("dosar");
+    const detailRef = useRef(null);
+    const openedRequest = useRef("");
+    useEffect(() => {
+        if (requested && requested !== openedRequest.current && data?.files.some(f=>f.id===requested)) {
+            openedRequest.current = requested;
+            setActive(requested);
+            detailRef.current?.scrollIntoView({block:"start"});
+        }
+    },[requested,data]);
     const clients=new Map((data?.eligible ?? []).map(p=>[p.client_id,p.client_name]));
     const parcels=data?.eligible.filter(p=>p.client_id===client) ?? [];
     const file=data?.files.find(f=>f.id===active) ?? data?.files[0];
@@ -113,7 +124,7 @@ export default function EventCaseFiles({event}) {
         try {const id=await openCase(event.id,property);setData(await caseRegister(event.id));setActive(id);setCreating(false);}
         catch(err){setError(err.message);}finally{setBusy(false);}
     }
-    return <section id="dosare" className="case-register">
+    return <section ref={detailRef} id="dosare" className="case-register">
         <header className="register-head"><div><span className="register-location">{event.locality ?? event.title}</span>
             <h2>Dosare de teren</h2></div>
             {data && <div className="register-total"><strong>{String(data.files.length).padStart(2,"0")}</strong><span>{data.files.length===1?"dosar deschis":"dosare deschise"}</span></div>}</header>
@@ -124,7 +135,8 @@ export default function EventCaseFiles({event}) {
             {showForm && <>
             {clients.size ? <form onSubmit={open}>
                 <label className="field">Client<select required disabled={busy} value={client} onChange={e=>{setClient(e.target.value);setProperty("");}}>
-                    <option value="">Alege clientul</option>{[...clients].map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
+                    <option value="">Alege clientul</option>{[...clients].slice(0,clientLimit).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
+                {clients.size > clientLimit && <button type="button" className="btn btn-secondary btn-sm" onClick={()=>setClientLimit(clientLimit+5)}>Mai mulți clienți ({clientLimit}/{clients.size})</button>}
                 <label className="field">Proprietate<select required disabled={!client || busy} value={property} onChange={e=>setProperty(e.target.value)}>
                     <option value="">Alege proprietatea</option>{parcels.map(p=><option key={p.property_id} value={p.property_id}>{p.property_name} · {p.locality}</option>)}</select></label>
                 <button className="btn" disabled={busy || !property}><Icon name="briefcase" size={16}/>Deschide dosarul</button>

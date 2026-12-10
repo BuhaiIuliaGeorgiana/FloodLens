@@ -159,11 +159,13 @@ function EventMap({
     const [searchText,setSearchText] = useState("");
     const [searchState,setSearchState] = useState({key: null, results: [], loading: false, error: ""});
     const [searchOpen,setSearchOpen] = useState(false);
+    const [nextPage,setNextPage] = useState(null);
     const [activeResult,setActiveResult] = useState(-1);
     const selection = useContext(SelectedPropertyContext);
     const selectedProperty = selection?.selectedProperty ?? null;
     const setSelectedProperty = selection?.setSelectedProperty;
     const searchKey = JSON.stringify([searchText.trim(), mapDay, runId]);
+    const offset = nextPage?.key === searchKey ? nextPage.offset : 0;
     const currentSearch = searchState.key === searchKey ? searchState : null;
     const searchResults = useMemo(() => {
         const results = currentSearch?.results ?? EMPTY_SEARCH_RESULTS;
@@ -188,11 +190,11 @@ function EventMap({
         const controller = new AbortController();
         const query = searchText.trim();
         const timer = setTimeout(() => {
-            setSearchState({key: searchKey, results: [], loading: true, error: ""});
-            searchEventProperties(eventId, {query, day: mapDay, runId, signal: controller.signal})
+            setSearchState(prev => ({key: searchKey, results: offset && prev.key === searchKey ? prev.results.slice(0,offset) : [], loading:true, error:""}));
+            searchEventProperties(eventId, {query, day: mapDay, runId, offset, signal: controller.signal})
                 .then(data => {
                     if (!controller.signal.aborted) {
-                        setSearchState({key: searchKey, results: data.results ?? [], loading: false, error: ""});
+                        setSearchState(prev => ({key: searchKey, results:[...prev.results.slice(0,offset), ...(data.results ?? [])], hasMore:data.has_more, loading:false, error:""}));
                         setSearchOpen(true);
                         setActiveResult(-1);
                     }
@@ -207,7 +209,7 @@ function EventMap({
             clearTimeout(timer);
             controller.abort();
         };
-    }, [eventId, mapDay, propertySearchEnabled, runId, searchKey, searchText]);
+    }, [eventId, mapDay, offset, propertySearchEnabled, runId, searchKey, searchText]);
 
     function selectSearchResult(property) {
         setSelectedProperty?.(property);
@@ -425,6 +427,7 @@ function EventMap({
                     value={searchText}
                     onFocus={() => { if (searchResults.length || searchLoading || searchError) setSearchOpen(true); }}
                     onChange={event => {
+                        setNextPage(null);
                         setSearchText(event.target.value);
                         setSearchOpen(true);
                         setActiveResult(-1);
@@ -465,6 +468,8 @@ function EventMap({
                         })}
                     </section>)}
                 </div>}
+                {searchOpen && currentSearch?.hasMore && <button type="button" className="btn btn-secondary btn-sm"
+                    onClick={()=>setNextPage({key:searchKey,offset:searchResults.length})}>Mai mulți clienți</button>}
             </div>
             <MapContainer
                 bounds={polygonLeafletBounds(aoi) ?? DEFAULT_BOUNDS}

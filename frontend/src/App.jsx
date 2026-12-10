@@ -1,3 +1,4 @@
+import CompanyCasesPage from "./pages/CompanyCasesPage";
 import { Route, Routes, Navigate } from "react-router";
 import { useAuth } from "./hooks/useAuth";
 import CompanyProvider from "./context/CompanyProvider";
@@ -40,6 +41,7 @@ export default function App() {
             <Route path="/company/setup" element={<CompanySetupPage/>}/>
             <Route element={<RequireCompany/>}>
                 <Route path="/company" element={<CompanyPage/>}/>
+                <Route path="/company/dosare" element={<CompanyCasesPage/>}/>
                 <Route path="/company/clients" element={<ClientsPage/>}/>
                 <Route path="/company/events" element={<CompanyEventsPage/>}/>
             </Route>

@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { addressOf, listProperties, loadLayerPolygons as loadLayer } from "../services/propertyService";
+import { addressOf, loadLayerPolygons as loadLayer } from "../services/propertyService";
 import { downloadReport, listReports, REPORT_LABELS, saveReport } from "../services/reportService";
 import { utcDay } from "../utils/observationMap.mjs";
 import { assessProperty, observationPairs } from "../utils/propertyExposure.mjs";
+import { eventProperties } from "../services/caseFileService";
 import PortfolioExportMenu from "./PortfolioExportMenu";
 
 const categories = ["Potențial afectată", "Fără detecție", "Date insuficiente", "Localizare de verificat"];
@@ -20,13 +21,14 @@ export default function EventPropertyAnalysis({ event, day = "all", daily, onMar
     const [properties, setProperties] = useState(null);
     const [files, setFiles] = useState(null);
     const [analysis, setAnalysis] = useState(null);
+    const [limit, setLimit] = useState(5);
     const [filter, setFilter] = useState("");
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
 
     useEffect(() => {
         let ignore = false;
-        const reloadProperties = () => listProperties(event.company_id).then(value => {
+        const reloadProperties = () => eventProperties(event.id, event.company_id).then(value => {
             if (!ignore) setProperties(value);
         })
             .catch(err => { if (!ignore) setError(err.message); });
@@ -100,6 +102,8 @@ export default function EventPropertyAnalysis({ event, day = "all", daily, onMar
     }, [event.id, rows, onMarkers]);
 
     const visible = rows.filter(row => !filter || row.status === filter);
+    const clientIds = [...new Set(visible.map(row => row.client_id))];
+    const displayed = new Set(clientIds.slice(0, limit));
     async function exportAnalysis() {
         setBusy(true);
         setError("");
@@ -131,18 +135,20 @@ export default function EventPropertyAnalysis({ event, day = "all", daily, onMar
             {current?.error && <p role="alert">{current.error}</p>}
             {current && !current.error && properties && <>
                 <p>Rezultatele folosesc conturul confirmat al terenului sau, pentru proprietăți punctuale, poziția confirmată. Apa vizibilă în apropiere poate fi în afara proprietății.</p>
-                <label className="field">Rezultat<select value={filter} onChange={e => setFilter(e.target.value)} disabled={busy}>
+                <label className="field">Rezultat<select value={filter} onChange={e => { setFilter(e.target.value); setLimit(5); }} disabled={busy}>
                     <option value="">Toate categoriile</option>
                     {categories.map(category => <option key={category}>{category}</option>)}
                 </select></label>
                 <div className="overflow-x-auto"><table className="table"><thead><tr><th>Client</th><th>Proprietate</th><th>Adresă</th><th>Rezultat la data selectată</th><th>Dosar și contact</th></tr></thead>
-                    <tbody>{visible.map(row => <tr key={row.id}><td>{row.company_clients?.name}</td><td>{row.name}</td><td>{addressOf(row)}</td><td><strong>{row.status}</strong><p>{row.reason}</p></td><td>
+                    <tbody>{visible.filter(row => displayed.has(row.client_id)).map(row => <tr key={row.id}><td>{row.company_clients?.name}</td><td>{row.name}</td><td>{addressOf(row)}</td><td><strong>{row.status}</strong><p>{row.reason}</p></td><td>
                         <button className="btn btn-secondary btn-sm" disabled={busy || row.status === "Analiză indisponibilă"} onClick={() => downloadDossier(row)}>Descarcă fișa PDF</button>
                         <div className="grid gap-1">{row.company_clients?.email && <a href={"mailto:"+encodeURIComponent(row.company_clients.email)+"?subject="+encodeURIComponent("Verificare proprietate · "+event.title)+"&body="+encodeURIComponent(`Bună ziua,\n\nVă contactăm pentru verificarea proprietății ${row.name} în legătură cu evenimentul ${event.title}. Aveți observații sau fotografii de la fața locului?\n\nVă mulțumim!`)}>Pregătește e-mail</a>}
                         {row.company_clients?.phone && <a href={"tel:"+row.company_clients.phone.replace(/[^0-9+]/g,"")}>Sună · {row.company_clients.phone}</a>}
                         {!row.company_clients?.email && !row.company_clients?.phone && "Contact neînregistrat"}</div></td></tr>)}</tbody>
                 </table></div>
                 <button className="btn justify-self-start" disabled={busy || !visible.length} onClick={exportAnalysis}>Salvează și descarcă Excel</button>
+                {!visible.length && <p>Nicio proprietate din zona evenimentului pentru acest filtru.</p>}
+                {clientIds.length > limit && <button className="btn btn-secondary justify-self-start" onClick={() => setLimit(limit + 5)}>Mai mulți clienți ({limit}/{clientIds.length})</button>}
                 <PortfolioExportMenu properties={rows}/>
             </>}
         </section>

@@ -260,33 +260,35 @@ def _result_property(property_row: dict, event_area, coverage, flood, masks_avai
     }
 
 
+def _portfolio_rows(query):
+    rows = []
+    while True:
+        batch = query.order("id").range(len(rows), len(rows) + 499).execute().data or []
+        rows.extend(batch)
+        if len(batch) < 500:
+            return rows
+
+
 def search_event_properties(
-    event: dict, query: str, limit: int, day: str = "all", run_id: str | None = None, db=supabase
+    event: dict, query: str, limit: int, day: str = "all", run_id: str | None = None, db=supabase, offset: int = 0
 ) -> dict:
     company_id = event.get("company_id")
     if not company_id:
         return {"event_id": event["id"], "query": query, "results": []}
 
-    clients = (
+    clients = _portfolio_rows(
         db.table("company_clients")
         .select("id,name")
         .eq("company_id", company_id)
-        .execute()
-        .data or []
     )
-    properties = (
+    properties = _portfolio_rows(
         db.table("client_properties")
         .select(
             "id,client_id,name,country,county,locality,street,street_number,address_details,"
             "longitude,latitude,location_verified,boundary_geojson"
         )
         .eq("company_id", company_id)
-        .execute()
-        .data or []
     )
-    groups = match_clients(clients, properties, query, limit)
-    if not groups:
-        return {"event_id": event["id"], "query": query, "results": []}
 
     event_area = None
     if event.get("aoi_geojson"):
@@ -294,6 +296,14 @@ def search_event_properties(
             event_area = _valid_polygonal(shape(event["aoi_geojson"]))
         except (TypeError, ValueError) as exc:
             raise ExposureDataError("Zona evenimentului nu conține o geometrie validă.") from exc
+    eligible = [row for row in properties if event_area is not None
+                and (geometry := _property_geometry(row)) is not None and geometry.intersects(event_area)]
+    client_ids = {row["client_id"] for row in eligible}
+    groups = match_clients([c for c in clients if c["id"] in client_ids], eligible, query, offset + limit + 1)[offset:]
+    has_more = len(groups) > limit
+    groups = groups[:limit]
+    if not groups:
+        return {"event_id": event["id"], "query": query, "results": []}
     coverage, flood, masks_available = _event_masks(event["id"], day, run_id, event_area, db)
 
     results = []
@@ -305,4 +315,4 @@ def search_event_properties(
                 for row in group["properties"]
             ],
         })
-    return {"event_id": event["id"], "query": query, "results": results}
+    return {"event_id": event["id"], "query": query, "results": results, "has_more": has_more}

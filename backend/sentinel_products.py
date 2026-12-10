@@ -20,6 +20,10 @@ def candidates(s1, s2, osm=None, depth=None):
                 continue  # Standard exporter already publishes the three primary layers.
             yield "sentinel1", obs["observation_id"], obs.get("acquired_at"), kind, item
     scene = ((s2.get("metadata") or {}).get("scenes") or {}).get("during") or {}
+    baseline = ((s2.get("metadata") or {}).get("scenes") or {}).get("before") or {}
+    path = (s2.get("files") or {}).get("before_true_colour")
+    if baseline.get("id") and path:
+        yield "sentinel2", baseline["id"], baseline.get("date_utc"), "true_colour", {"local_path": path, "period": "before"}
     for kind, path in (s2.get("files") or {}).items():
         if kind in {"true_colour", "ndwi", "mndwi", "flood_mask", "valid_mask"} and isinstance(path, str):
             yield "sentinel2", scene.get("id") or "during", scene.get("date_utc"), kind, {"local_path": path}
@@ -77,6 +81,8 @@ def publish_products(event_id, run_id, s1, s2, osm=None, depth=None):
         key = f"{folder}/{path.name}"
         product = {"source": source, "observation_id": obs_id, "acquired_at": acquired, "layer_type": kind,
                    "band": band, "attribution": item.get("attribution"), "bounds": item.get("bounds"), "format": path.suffix.lower()[1:]}
+        if item.get("period"):
+            product["period"] = item["period"]
         if item.get("mask_source"):
             product["mask_source"] = item["mask_source"]
         try:
