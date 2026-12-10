@@ -1,8 +1,9 @@
+import {makeDossier} from "../utils/propertyDossier.mjs";
 import { useEffect, useMemo, useState } from "react";
 import { addressOf, loadLayerPolygons as loadLayer } from "../services/propertyService";
 import { downloadReport, listReports, REPORT_LABELS, saveReport } from "../services/reportService";
 import { utcDay } from "../utils/observationMap.mjs";
-import { assessProperty, observationPairs } from "../utils/propertyExposure.mjs";
+import { assessDailyProperty, assessProperty, observationPairs } from "../utils/propertyExposure.mjs";
 import { eventProperties } from "../services/caseFileService";
 import PortfolioExportMenu from "./PortfolioExportMenu";
 
@@ -16,7 +17,7 @@ export default function EventPropertyAnalysis({ event, day = "all", daily, onMar
     const observation = individual ?? (daily?.observations?.length ? {
         day, acquired_at:daily.observations[0].acquired_at, observation_id:daily.observations.map(o=>o.observation_id).join(", "),
         source:[...new Set(daily.observations.map(o=>o.source))].join(" + "), observations:daily.observations,
-        skipped:daily.skipped, run_id:observations[0]?.run_id
+        skipped:daily.skipped, run_id:daily.observations[0].run_id
     } : null);
     const [properties, setProperties] = useState(null);
     const [files, setFiles] = useState(null);
@@ -67,8 +68,7 @@ export default function EventPropertyAnalysis({ event, day = "all", daily, onMar
         let result = {status: "Analiză indisponibilă"};
         if (current && !current.error) {
             try {
-                result = assessProperty(property, current.coverage, current.flood);
-                if (current.skipped?.length) result.reason += " Rezultat parțial: lipsesc observații.";
+                result = assessDailyProperty(property, current);
             }
             catch { result = {status: "Analiză indisponibilă", reason: "Contur sau strat neutilizabil. Verifică geometria."}; }
         }
@@ -79,7 +79,7 @@ export default function EventPropertyAnalysis({ event, day = "all", daily, onMar
         setBusy(true);
         setError("");
         try {
-            const {makeDossier} = await import("../utils/propertyDossier.mjs");
+
             const response = await fetch(import.meta.env.BASE_URL + "fonts/dossier.ttf");
             if (!response.ok) throw new Error("Fontul fișei nu a putut fi încărcat.");
             const dossierObservation = observation.observations ? {...observation, observations:observation.observations.map(o=>({
@@ -124,7 +124,7 @@ export default function EventPropertyAnalysis({ event, day = "all", daily, onMar
         <section className="card grid gap-3">
             <h2>Expunerea proprietăților</h2>
             {!observations.length ? <p>Analiză indisponibilă. Pentru data afișată pe hartă este necesară o observație cu extinderea inundației și acoperirea validă.</p> :
-                day !== "all" ? <p>Expunere pentru {day} UTC · {daily?.observations?.length ?? 0} observații incluse</p> :
+                day !== "all" ? <p>Expunere pentru {day} UTC · {daily?.observations ? daily.observations.length+" observații analizate" : daily?.error ? "analiză indisponibilă" : "se pregătesc observațiile"}</p> :
                 <label className="field">Observație<select disabled={busy} value={observation?.key ?? ""} onChange={e => {
                     setAnalysis(null);
                     setSelection(e.target.value);

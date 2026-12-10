@@ -40,7 +40,7 @@ def test_retry_real_extract_and_exposure(monkeypatch):
     monkeypatch.setattr(exporter, "insert_event_layer", inserted.append)
     monkeypatch.setattr(exporter, "update_observation_layer", refreshed.append)
     osm_retry.retry_osm(EVENT, RUN)
-    assert [row["layer_type"] for row in refreshed] == ["road_segments"]
+    assert [row["layer_type"] for row in refreshed] == ["road_segments"], db.table.return_value.update.call_args.args[0].get("message")
     assert {row["layer_type"] for row in inserted} == {
         "road_affected", "road_nodata", "road_report_csv", "road_report_pdf", "road_summary"
     }

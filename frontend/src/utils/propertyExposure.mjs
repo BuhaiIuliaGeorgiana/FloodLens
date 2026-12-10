@@ -1,4 +1,4 @@
-import clip from "polygon-clipping";
+import * as clip from "./geometry.mjs";
 import { area } from "@turf/area";
 
 // GeoJSON folosește ordinea longitudine, latitudine.
@@ -21,16 +21,7 @@ function inPolygon(point, [outer, ...holes]) {
 
 export function polygonsOf(data) {
     if (data?.type !== "FeatureCollection" || !Array.isArray(data.features)) throw new Error("Strat GeoJSON invalid.");
-    return data.features.flatMap(({ geometry }) => {
-        const polygons = geometry?.type === "Polygon" ? [geometry.coordinates]
-            : geometry?.type === "MultiPolygon" ? geometry.coordinates : null;
-        if (!Array.isArray(polygons) || !polygons.every(polygon => Array.isArray(polygon) && polygon.length &&
-            polygon.every(ring => Array.isArray(ring) && ring.length >= 4 && ring.every(point =>
-                Array.isArray(point) && Number.isFinite(point[0]) && Number.isFinite(point[1]))))) {
-            throw new Error("Stratul trebuie să conțină poligoane GeoJSON valide.");
-        }
-        return polygons;
-    });
+    return data.features.flatMap(feature => clip.polygons(feature.geometry));
 }
 
 export function classifyProperty(property, coverage, flood) {
@@ -49,10 +40,11 @@ export function assessProperty(property, coverage, flood) {
         const detected = flood.some(p => inPolygon(point, p));
         return {status: detected ? "Potențial afectată" : "Fără detecție", reason: detected ? "Punctul se află în extinderea detectată." : "Punct analizat, fără apă detectată la această dată."};
     }
-    const parcel = property.boundary_geojson.coordinates;
+    const parcel = clip.union(clip.polygons(property.boundary_geojson));
+    if (!parcel.length || hectares(parcel) <= 0) throw new Error("Conturul proprietății nu are suprafață validă.");
     const valid = coverage.length ? clip.intersection(parcel, coverage) : [];
     const wet = valid.length && flood.length ? clip.intersection(valid, flood) : [];
-    const totalHa = hectares([parcel]);
+    const totalHa = hectares(parcel);
     const validHa = Math.min(totalHa, hectares(valid));
     const wetHa = Math.min(validHa, hectares(wet));
     const unknownHa = Math.max(0, totalHa - validHa);
@@ -75,10 +67,19 @@ export function observationPairs(layers) {
         .sort((a, b) => b.acquired_at.localeCompare(a.acquired_at));
 }
 
+export function assessDailyProperty(property, daily) {
+    const result = assessProperty(property, daily.coverage, daily.flood);
+    if (daily.skipped?.length) {
+        if (result.status === "Fără detecție") result.status = "Date insuficiente";
+        result.reason += " Unele observații selectate sunt indisponibile.";
+    }
+    return result;
+}
+
 export function dailySearchExposure(property, daily) {
     if (!property || !daily?.observations?.length) return {status: "no_data"};
     try {
-        const result = assessProperty(property, daily.coverage, daily.flood);
+        const result = assessDailyProperty(property, daily);
         const statuses = {"Potențial afectată":"affected", "Fără detecție":"not_affected"};
         return {status: statuses[result.status] ?? "no_data", flooded_ha: result.wetHa, analysed_ha: result.validHa};
     } catch {

@@ -41,14 +41,14 @@ export async function makeDossier({event, row, observation, address, fontBytes, 
     line(row.reason);
     if (row.boundary_geojson && row.valid) {
         if (y < 270) newPage();
-        const poly = row.boundary_geojson.coordinates;
-        const bounds = poly[0].reduce(([w,s,e,n],[x,y])=>[Math.min(w,x),Math.min(s,y),Math.max(e,x),Math.max(n,y)],[180,90,-180,-90]);
+        const parcel = row.boundary_geojson.type === "MultiPolygon" ? row.boundary_geojson.coordinates : [row.boundary_geojson.coordinates];
+        const bounds = parcel.flatMap(p=>p[0]).reduce(([w,s,e,n],[x,y])=>[Math.min(w,x),Math.min(s,y),Math.max(e,x),Math.max(n,y)],[180,90,-180,-90]);
         const [w,s,e,n] = bounds;
         const k = Math.cos((s+n)*Math.PI/360);
         const scale = Math.min(484/((e-w)*k),135/(n-s));
         const shape = ring => ring.map(([x,lat],i)=> (i?"L":"M")+((x-w)*k*scale).toFixed(3)+" "+((n-lat)*scale).toFixed(3)).join(" ")+" Z";
         const colours = [rgb(.89,.89,.89),rgb(.68,.87,.79),rgb(.18,.46,.77)];
-        const layers = [[poly],row.valid,row.wet];
+        const layers = [parcel,row.valid,row.wet];
         layers.forEach((polygons,i)=>polygons.forEach(rings=>{
             // Opposite winding for holes, including rings supplied by the editor.
             const paths = rings.map((ring,j)=>{

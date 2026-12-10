@@ -125,7 +125,7 @@ def process_sentinel2(event: Dict[str, Any], output_dir: str) -> Dict[str, Any]:
 
     export_image_to_local_geotiff(during_rgb.clip(aoi), aoi, rgb_path, scale=scale, crs=crs)
     export_image_to_local_geotiff(during_ndwi.clip(aoi), aoi, ndwi_path, scale=scale, crs=crs)
-    export_image_to_local_geotiff(during_mndwi.clip(aoi), aoi, mndwi_path, scale=scale, crs=crs)
+    export_image_to_local_geotiff(during_mndwi.clip(aoi).unmask(-9999), aoi, mndwi_path, scale=scale, crs=crs)
     export_image_to_local_geotiff(valid_mask.clip(aoi), aoi, valid_mask_path, scale=scale, crs=crs)
     export_image_to_local_geotiff(flood_mask.clip(aoi), aoi, flood_mask_path, scale=scale, crs=crs)
     export_mask_to_geojson(flood_mask.clip(aoi), aoi, geojson_path, scale=scale, crs=crs)
@@ -141,6 +141,14 @@ def process_sentinel2(event: Dict[str, Any], output_dir: str) -> Dict[str, Any]:
     except Exception as exc:
         import logging
         logging.warning("Sentinel-2 baseline preview unavailable: %s", exc)
+
+    try:
+        index_path = os.path.join(output_dir, "before_mndwi.tif")
+        export_image_to_local_geotiff(before_indices.select("MNDWI").clip(aoi).unmask(-9999), aoi, index_path, scale=scale, crs=crs)
+        baseline_files["before_mndwi"] = index_path
+    except Exception as exc:
+        import logging
+        logging.warning("Sentinel-2 baseline MNDWI unavailable: %s", exc)
 
     metadata = {
         "event_id": event.get("id"),

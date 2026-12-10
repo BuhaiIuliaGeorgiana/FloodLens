@@ -186,7 +186,7 @@ def retry_event_osm(event_id: UUID, run_id: UUID, background_tasks: BackgroundTa
         if run["status"] in ("queued", "processing"):
             return {"run_id": run["id"], "status": run["status"]}
         states = run.get("source_status") or {}
-        if states.get("osm") != "failed" and states.get("exposure") != "failed":
+        if all(states.get(key) not in ("failed", "partial") for key in ("osm", "exposure")):
             raise HTTPException(409, "Această rulare nu are o eroare OSM sau de expunere.")
         changed = (supabase.table("pipeline_runs").update({
             "status": "processing", "source_status": {**states, "osm": "processing"}, "message": None,

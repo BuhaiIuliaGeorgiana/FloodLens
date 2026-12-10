@@ -49,7 +49,7 @@ function EventPage({ slug, processingError }){
     const products = useMemo(() => (shown?.sentinel_products ?? []).map(p => ({...p, privateProduct:true})), [shown]);
     const event = useMemo(() => !shown ? loadedEvent : {...loadedEvent,
         event_layers: loadedEvent.event_layers.filter(l => !l.run_id || l.run_id === shown.id ||
-            (!["water_depth", "water_depth_m"].includes(l.layer_type) &&
+            (l.layer_type === "ems_reference" &&
              !l.acquired_at && !l.observation_id && l.status === "available"))}, [loadedEvent, shown]);
 
     useEffect(() => {
@@ -135,8 +135,8 @@ function EventPage({ slug, processingError }){
     }
 
     // Get all layers belonging to the event
-    const hasOsm = products.some(p => p.source === "osm" && p.storage_path);
-    const layers = (event.event_layers ?? []).filter(l => !(hasOsm && l.source === "osm" && l.status === "unavailable")).filter(layer => layer.layer_type !== "flood_mask" || layer.kind !== "raster");
+    const osmKinds = new Set(products.filter(p => p.source === "osm" && p.storage_path).map(p => p.layer_type));
+    const layers = (event.event_layers ?? []).filter(l => !(osmKinds.has(l.layer_type) && l.source === "osm" && l.status === "unavailable")).filter(layer => layer.layer_type !== "flood_mask" || layer.kind !== "raster");
     const ownEvent = user && event.created_by === user.id;
     const companyAccess = membership?.company_id === event.company_id && membership?.profile_complete;
     const canProcess = event.visibility === "private" && (event.company_id
@@ -198,7 +198,7 @@ function EventPage({ slug, processingError }){
                 ) : mapView === "history" ? (
                     <FloodHistory key={`history-${event.id}`} event={event}/>
                 ) : (
-                    <><OpticalComparison key={shown?.id ?? event.id} event={event} products={products} layers={imageLayers}/>
+                    <><OpticalComparison key={shown?.id ?? event.id} event={event} products={products} layers={imageLayers} quality={shown?.source_details?.sentinel2}/>
                     <FloodEvolution key={`evolution-${shown?.id ?? event.id}`} event={event}
                     canSaveReport={Boolean(event.visibility === "private" && event.company_id && companyAccess)}
                     onReportSaved={() => setReportsVersion(n => n + 1)}/></>

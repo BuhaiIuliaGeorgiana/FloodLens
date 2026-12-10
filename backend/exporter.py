@@ -389,7 +389,7 @@ def _extract_observations(result: dict) -> list[dict]:
         return [{**obs, "files": [{"layer_type": "water_depth", "path": top_files["water_depth_geotiff"]}]}]
     if isinstance(top_files, dict) and top_files:
         # The baseline RGB belongs to its own dated scene in sentinel_products.
-        top_files = {k:v for k,v in top_files.items() if k != "before_true_colour"}
+        top_files = {k:v for k,v in top_files.items() if k not in ("before_true_colour","before_mndwi")}
         scenes = (result.get("metadata") or {}).get("scenes") or {}
         before, during = scenes.get("before") or {}, scenes.get("during") or {}
         coverage = top_files.get("valid_coverage_geojson")

@@ -121,7 +121,7 @@ export async function renderMap(view, property, layers, k) {
     ctx.lineWidth = 2.5 * k;
     ctx.strokeStyle = "#614582";
     if (property.boundary_geojson) {
-        path(ctx, view, [property.boundary_geojson.coordinates]);
+        path(ctx, view, property.boundary_geojson.type === "MultiPolygon" ? property.boundary_geojson.coordinates : [property.boundary_geojson.coordinates]);
         ctx.stroke();
     } else if (property.longitude != null) {
         const [x, y] = project(view, [property.longitude, property.latitude]);

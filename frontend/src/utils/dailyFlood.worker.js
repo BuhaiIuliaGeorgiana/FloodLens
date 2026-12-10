@@ -19,8 +19,9 @@ self.onmessage = async ({data:{inputs,aoi}}) => {
             }
         }
         if (!observations.length) throw new Error("Straturile observațiilor nu au putut fi încărcate.");
-        self.postMessage({...mergeDaily(observations,aoi),skipped});
+        self.postMessage(mergeDaily(observations,aoi,skipped));
     } catch (error) {
-        self.postMessage({error:"Analiza nu este disponibilă. "+error.message});
+        console.error("Daily exposure", error);
+        self.postMessage({error:"Expunerea nu poate fi calculată pentru selecția curentă. Verifică straturile disponibile sau încearcă altă observație."});
     }
 };
