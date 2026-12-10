@@ -20,7 +20,14 @@ export const getCompany = id => unwrap(supabase.from("companies")
 export const updateCompany = (id,details) => unwrap(supabase.rpc("fl_update_company", {p_company:id,p_details:details}));
 export const saveMemberProfile = (companyId,userId,profile) => unwrap(supabase.rpc("fl_save_member_profile", {p_company:companyId,p_user:userId,p_profile:profile}));
 // Angajatii au SELECT; scrierea este verificata prin RLS pentru admin.
-export const getClients = (companyId) => unwrap(supabase.from("company_clients").select("id,name,email,phone").eq("company_id",companyId));
+export function getClients(companyId, includeArchived = false) {
+    const query = supabase.from("company_clients")
+        .select("id,name,email,phone,archived_at").eq("company_id", companyId);
+    return unwrap(includeArchived ? query : query.is("archived_at", null));
+}
+export const setClientArchived = (companyId, id, archived) => unwrap(supabase.from("company_clients")
+    .update({archived_at: archived ? new Date().toISOString() : null})
+    .eq("company_id", companyId).eq("id", id).select("id").single());
 export const addClient = (companyId, client) => unwrap(supabase.from("company_clients")
     .insert({company_id:companyId,name:client.name,email:client.email,phone:client.phone}).select("id").single());
 export const addClients = (companyId, clients) => unwrap(supabase.from("company_clients")

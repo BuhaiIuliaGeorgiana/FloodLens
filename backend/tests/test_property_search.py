@@ -83,6 +83,11 @@ def test_search_response_uses_existing_property_fields_and_returns_no_data_expli
             self.filters[field] = value
             return self
 
+        def is_(self, field, value):
+            assert value == "null"
+            self.filters[field] = None
+            return self
+
         def order(self, _field):
             return self
 
@@ -103,7 +108,7 @@ def test_search_response_uses_existing_property_fields_and_returns_no_data_expli
     class Database:
         def table(self, name):
             rows = {
-                "company_clients": CLIENTS,
+                "company_clients": [*CLIENTS, {**CLIENTS[0], "id": "archived-client", "name": "Stefan archived", "archived_at": "2026-12-10T00:00:00Z"}],
                 "client_properties": [
                     {
                         **PROPERTIES[0],
@@ -119,6 +124,10 @@ def test_search_response_uses_existing_property_fields_and_returns_no_data_expli
                         "location_verified": True,
                     },
                     {**PROPERTIES[0], "id":"outside", "longitude":21, "latitude":46},
+                    {**PROPERTIES[0], "id":"archived-property", "longitude":27.8005, "latitude":45.6005,
+                     "archived_at":"2026-12-10T00:00:00Z"},
+                    {**PROPERTIES[0], "id":"archived-client-property", "client_id":"archived-client",
+                     "longitude":27.8005, "latitude":45.6005},
                 ],
                 "event_layers": [],
             }[name]
@@ -139,6 +148,7 @@ def test_search_response_uses_existing_property_fields_and_returns_no_data_expli
         20,
         db=Database(),
     )
+    assert len(result["results"]) == 1
     assert [row["id"] for row in result["results"][0]["properties"]] == [PROPERTIES[0]["id"]]
     property_result = result["results"][0]["properties"][0]
     assert result["event_id"] == "event-1"

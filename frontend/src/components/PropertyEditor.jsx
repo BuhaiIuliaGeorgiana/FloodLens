@@ -7,7 +7,7 @@ import { normalize } from "../utils/places";
 import countyBounds from "../data/countyBounds.json";
 import { useEffect, useId, useState } from "react";
 import { MapContainer, TileLayer, CircleMarker, useMap, useMapEvents } from "react-leaflet";
-import { addressOf, saveProperty, removeProperty } from "../services/propertyService";
+import { addressOf, saveProperty, removeProperty, setPropertyArchived } from "../services/propertyService";
 
 const fields = [
     ["name", "Denumire", 200, true], ["country", "Țară", 100, true], ["county", "Județ", 100],
@@ -45,6 +45,7 @@ function AddressFocus({ target, onError }) {
 
 export default function PropertyEditor({ companyId, client, rows, companyProperties = rows, isAdmin, reload }) {
     const [editing, setEditing] = useState(null);
+    const [showArchived, setShowArchived] = useState(false);
     const [parcelMode, setParcelMode] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
@@ -84,8 +85,9 @@ export default function PropertyEditor({ companyId, client, rows, companyPropert
         try {
             await fn();
             await reload();
+            window.dispatchEvent(new CustomEvent("floodlens:portfolio-updated", {detail:{companyId}}));
         } catch (err) {
-            setError(err.message);
+            setError(err.code === "23503" ? "Proprietatea are dosare asociate. Arhivează proprietatea pentru a păstra dosarele." : err.message);
         } finally {
             setBusy(false);
         }
@@ -116,29 +118,39 @@ export default function PropertyEditor({ companyId, client, rows, companyPropert
         });
     }
 
+    const shownRows = rows.filter(row => Boolean(row.archived_at) === showArchived);
     return <section className="card grid gap-4">
         <h2>Proprietăți · {client.name}</h2>
+        {client.archived_at && <p>Client arhivat. Restaurează clientul pentru a modifica proprietățile.</p>}
+        {(isAdmin || client.archived_at) && <button type="button" className="btn btn-secondary btn-sm justify-self-start" disabled={busy} onClick={()=>{setShowArchived(v=>!v);setEditing(null);setError("");}}>{showArchived ? "Proprietăți active" : "Vezi proprietățile arhivate"}</button>}
         {error && <p role="alert">{error}</p>}
-        {!rows.length && <p>Nu există proprietăți înregistrate.</p>}
-        <ul className="grid gap-3">{rows.map(row => <li key={row.id}>
+        {!shownRows.length && <p>{showArchived ? "Nu există proprietăți arhivate." : "Nu există proprietăți active înregistrate."}</p>}
+        <ul className="grid gap-3">{shownRows.map(row => <li key={row.id}>
             <strong>{row.name}</strong> · {types[row.property_type]} · {addressOf(row)}
             <p>{row.boundary_geojson && `Contur · ${ha(area(row.boundary_geojson) / 10000)} · `}{row.latitude == null ? "Fără coordonate" : `${row.latitude}, ${row.longitude} · ${row.location_verified ? "Poziție confirmată" : "Localizare de verificat"}`}</p>
             {isAdmin && <div className="flex flex-wrap gap-2">
-                <button className="btn btn-secondary btn-sm" disabled={busy} onClick={() => openEditor(row)}>Editează</button>
-                {!row.location_verified && row.latitude != null && <button className="btn btn-secondary btn-sm" disabled={busy}
+                {!row.archived_at && <button className="btn btn-secondary btn-sm" disabled={busy} onClick={() => openEditor(row)}>Editează</button>}
+                {!row.archived_at && !row.location_verified && row.latitude != null && <button className="btn btn-secondary btn-sm" disabled={busy}
                     onClick={() => {
                         if (window.confirm(`Confirmi ${row.boundary_geojson ? "conturul desenat" : `poziția ${row.latitude}, ${row.longitude}`} pentru ${row.name}?`))
                             action(() => saveProperty(companyId, client.id, row.id, { location_verified: true }));
                     }}>Confirmă poziția</button>}
+                <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => {
+                    const archived = !row.archived_at;
+                    if (window.confirm(archived ? `Arhivezi proprietatea ${row.name}? Dosarele existente rămân accesibile.` : `Restaurezi proprietatea ${row.name}?`)) action(async () => {
+                        await setPropertyArchived(companyId, row.id, archived);
+                        setEditing(null);
+                    });
+                }}>{row.archived_at ? "Restaurează" : "Arhivează"}</button>
                 <button className="btn btn-danger btn-sm" disabled={busy} onClick={() => {
-                    if (window.confirm(`Ștergi proprietatea ${row.name}?`)) action(async () => {
+                    if (window.confirm(`Ștergi definitiv proprietatea ${row.name}?`)) action(async () => {
                         await removeProperty(companyId, row.id);
                         setEditing(null);
                     });
                 }}>Șterge</button>
             </div>}
         </li>)}</ul>
-        {isAdmin && !editing && <button className="btn" disabled={busy} onClick={() => openEditor({ country: "România", property_type: "other" })}>Proprietate nouă</button>}
+        {isAdmin && !showArchived && !editing && <button className="btn" disabled={busy} onClick={() => openEditor({ country: "România", property_type: "other" })}>Proprietate nouă</button>}
         {isAdmin && editing && <form onSubmit={submit} className="grid gap-3">
             <fieldset disabled={busy} className="fieldset">
                 {fields.map(([key, label, length, required]) => <label className="field" key={key}>{label}

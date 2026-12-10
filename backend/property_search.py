@@ -280,6 +280,7 @@ def search_event_properties(
         db.table("company_clients")
         .select("id,name")
         .eq("company_id", company_id)
+        .is_("archived_at", "null")
     )
     properties = _portfolio_rows(
         db.table("client_properties")
@@ -288,6 +289,7 @@ def search_event_properties(
             "longitude,latitude,location_verified,boundary_geojson"
         )
         .eq("company_id", company_id)
+        .is_("archived_at", "null")
     )
 
     event_area = None
@@ -296,7 +298,8 @@ def search_event_properties(
             event_area = _valid_polygonal(shape(event["aoi_geojson"]))
         except (TypeError, ValueError) as exc:
             raise ExposureDataError("Zona evenimentului nu conține o geometrie validă.") from exc
-    eligible = [row for row in properties if event_area is not None
+    active_client_ids = {row["id"] for row in clients}
+    eligible = [row for row in properties if event_area is not None and row["client_id"] in active_client_ids
                 and (geometry := _property_geometry(row)) is not None and geometry.intersects(event_area)]
     client_ids = {row["client_id"] for row in eligible}
     groups = match_clients([c for c in clients if c["id"] in client_ids], eligible, query, offset + limit + 1)[offset:]
