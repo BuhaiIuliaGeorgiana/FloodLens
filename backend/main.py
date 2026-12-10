@@ -221,6 +221,7 @@ def search_event_clients(
     event_id: UUID,
     q: str = Query(min_length=1, max_length=120),
     limit: int = Query(default=20, ge=1, le=50),
+    offset: int = Query(default=0, ge=0),
     day: str = Query(default="all", max_length=10),
     run_id: UUID | None = None,
     authorization: str | None = Header(default=None),
@@ -241,6 +242,7 @@ def search_event_clients(
             event,
             query,
             limit,
+            offset=offset,
             day=day,
             run_id=str(run_id) if run_id else None,
         )

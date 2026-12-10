@@ -132,6 +132,16 @@ def process_sentinel2(event: Dict[str, Any], output_dir: str) -> Dict[str, Any]:
 
     export_mask_to_geojson(valid_mask.clip(aoi), aoi, coverage_path, scale=scale, crs=crs)
 
+    # The RGB baseline is an optional visual aid; the flood mask is already complete.
+    baseline_files = {}
+    try:
+        baseline_path = os.path.join(output_dir, "before_true_colour.tif")
+        export_image_to_local_geotiff(compute_rgb(before_masked).clip(aoi), aoi, baseline_path, scale=scale, crs=crs)
+        baseline_files["before_true_colour"] = baseline_path
+    except Exception as exc:
+        import logging
+        logging.warning("Sentinel-2 baseline preview unavailable: %s", exc)
+
     metadata = {
         "event_id": event.get("id"),
         "sensor": "Sentinel-2 L2A",
@@ -147,6 +157,7 @@ def process_sentinel2(event: Dict[str, Any], output_dir: str) -> Dict[str, Any]:
         "message": "Sentinel-2 flood analysis completed successfully.",
         "event_id": event.get("id"),
         "files": {
+            **baseline_files,
             "true_colour": rgb_path,
             "ndwi": ndwi_path,
             "mndwi": mndwi_path,

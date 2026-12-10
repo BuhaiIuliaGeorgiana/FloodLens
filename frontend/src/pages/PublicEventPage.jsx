@@ -1,3 +1,4 @@
+import OpticalComparison from "../components/OpticalComparison";
 import EventCaseFiles from "../components/EventCaseFiles";
 import {SelectedPropertyContext} from "../context/SelectedPropertyContext";
 import { layerLabel, periodLabel } from "../utils/sentinelLabels";
@@ -197,9 +198,10 @@ function EventPage({ slug, processingError }){
                 ) : mapView === "history" ? (
                     <FloodHistory key={`history-${event.id}`} event={event}/>
                 ) : (
+                    <><OpticalComparison key={shown?.id ?? event.id} event={event} products={products} layers={imageLayers}/>
                     <FloodEvolution key={`evolution-${shown?.id ?? event.id}`} event={event}
                     canSaveReport={Boolean(event.visibility === "private" && event.company_id && companyAccess)}
-                    onReportSaved={() => setReportsVersion(n => n + 1)}/>
+                    onReportSaved={() => setReportsVersion(n => n + 1)}/></>
                 )}
                 {event.visibility === "private" && membership?.company_id === event.company_id && membership?.profile_complete &&
                     <EventPropertyAnalysis key={`properties-${event.id}`} daily={mapDate?.eventId === event.id && mapDate?.runId === shown?.id ? mapDate.daily : null} day={mapDate?.eventId === event.id && mapDate?.runId === shown?.id ? mapDate.day : "all"} event={event} onMarkers={setPropertyMarkers} reportsVersion={reportsVersion}/>}

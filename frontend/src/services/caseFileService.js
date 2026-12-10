@@ -13,10 +13,32 @@ async function readPages(request) {
     }
 }
 
+function eventCandidates(eventId) {
+    return readPages(n=>readResult(supabase.rpc("fl_case_candidates",{p_event:eventId})
+        .order("client_name").order("property_name").order("property_id").range(n,n+99)));
+}
+
+export async function eventProperties(eventId, companyId) {
+    const eligible = await eventCandidates(eventId);
+    const properties = [];
+    for (let start = 0; start < eligible.length; start += 50) {
+        const ids = eligible.slice(start, start + 50).map(row => row.property_id);
+        properties.push(...await readResult(supabase.from("client_properties")
+            .select("*,company_clients(name,email,phone)").eq("company_id", companyId).in("id", ids)));
+    }
+    const byId = new Map(properties.map(row => [row.id, row]));
+    return eligible.map(row => byId.get(row.property_id)).filter(Boolean);
+}
+
+export function companyCases(companyId) {
+    return readPages(n => readResult(supabase.from("event_case_files")
+        .select("id,created_at,flood_events!inner(title,slug,company_id),client_properties(name,locality,company_clients(name))")
+        .eq("flood_events.company_id", companyId).order("created_at", {ascending:false}).order("id").range(n,n+99)));
+}
+
 export async function caseRegister(eventId) {
     const [eligible,files] = await Promise.all([
-        readPages(n=>readResult(supabase.rpc("fl_case_candidates",{p_event:eventId})
-            .order("client_name").order("property_name").order("property_id").range(n,n+99))),
+        eventCandidates(eventId),
         readPages(n=>readResult(supabase.from("event_case_files")
             .select("id,property_id,created_at,client_properties(name,locality,company_clients(name))")
             .eq("event_id",eventId).order("created_at",{ascending:false}).order("id").range(n,n+99)))

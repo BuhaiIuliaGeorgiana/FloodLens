@@ -8,7 +8,7 @@ export const isPipelineConfigured = Boolean(PIPELINE_URL);
 // The run is still going; the page keeps checking its status
 export const ACTIVE_STATUSES = ["queued", "processing"];
 
-export async function searchEventProperties(eventId, {query, day = "all", runId, signal}) {
+export async function searchEventProperties(eventId, {query, day = "all", runId, signal, offset = 0}) {
     if (!isPipelineConfigured) {
         throw new Error("Serviciul de procesare nu este configurat.");
     }
@@ -19,7 +19,7 @@ export async function searchEventProperties(eventId, {query, day = "all", runId,
         throw new Error("Autentifică-te din nou pentru a căuta proprietăți.");
     }
 
-    const params = new URLSearchParams({q: query, day});
+    const params = new URLSearchParams({q: query, day, offset, limit: 5});
     if (runId) params.set("run_id", runId);
 
     let response;
