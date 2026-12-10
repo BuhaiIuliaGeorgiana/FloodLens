@@ -23,7 +23,7 @@ def fetch_osm(event, output_dir):
 
     # cache: same polygon + files still there -> nothing to download
     if meta_path.exists() and b_path.exists() and r_path.exists():
-        meta = json.loads(meta_path.read_text())
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
         if meta.get("polygon_hash") == sig:
             return _result(b_path, r_path, meta, poly.bounds, cached=True)
 
@@ -33,7 +33,7 @@ def fetch_osm(event, output_dir):
     stats = demo / "stats.json"
     offline = None
     for manifest in sorted((demo / "extracts").glob("*/coverage.json")):
-        coverage = json.loads(manifest.read_text())
+        coverage = json.loads(manifest.read_text(encoding="utf-8"))
         folder = manifest.parent
         if (box(*coverage["bbox"]).covers(poly) and (folder / "roads.geojson").is_file()
                 and (folder / "buildings.geojson").is_file()):
@@ -50,7 +50,7 @@ def fetch_osm(event, output_dir):
         source = "Geofabrik / Microsoft"
     elif (stats.is_file() and (demo / "pechea_roads.geojson").is_file()
           and (demo / "pechea_buildings.geojson").is_file()
-          and box(*json.loads(stats.read_text())["aoi_box_wsen"]).covers(poly)):
+          and box(*json.loads(stats.read_text(encoding="utf-8"))["aoi_box_wsen"]).covers(poly)):
         roads = gpd.read_file(demo / "pechea_roads.geojson", bbox=bbox)
         buildings = gpd.read_file(demo / "pechea_buildings.geojson", bbox=bbox)
         source = "Pechea: OpenStreetMap / Microsoft"
@@ -78,7 +78,7 @@ def fetch_osm(event, output_dir):
         "source": source,
         "osm_snapshot_note": "Cartografie de referință; data ei poate diferi de data inundației.",
     }
-    meta_path.write_text(json.dumps(meta, indent=2))
+    meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
     return _result(b_path, r_path, meta, bbox, cached=False, b=buildings, r=roads)
 
 
