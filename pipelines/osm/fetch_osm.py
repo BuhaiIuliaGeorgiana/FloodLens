@@ -1,4 +1,5 @@
 import json
+import logging
 from pathlib import Path
 
 from shapely.geometry import box
@@ -24,7 +25,7 @@ def fetch_osm(event, output_dir):
     # cache: same polygon + files still there -> nothing to download
     if meta_path.exists() and b_path.exists() and r_path.exists():
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
-        if meta.get("polygon_hash") == sig:
+        if meta.get("polygon_hash") == sig and not meta.get("issues"):
             return _result(b_path, r_path, meta, poly.bounds, cached=True)
 
     # roads: clip the lines to the polygon (cut at the edge)
@@ -39,6 +40,7 @@ def fetch_osm(event, output_dir):
                 and (folder / "buildings.geojson").is_file()):
             offline = folder
             break
+    issues = {}
     if offline is not None:
         roads = gpd.read_file(offline / "roads.geojson", bbox=bbox)
         buildings = gpd.read_file(offline / "buildings.geojson", bbox=bbox)
@@ -55,26 +57,38 @@ def fetch_osm(event, output_dir):
         buildings = gpd.read_file(demo / "pechea_buildings.geojson", bbox=bbox)
         source = "Pechea: OpenStreetMap / Microsoft"
     else:
-        roads, buildings = online_features(bbox)
+        datasets = {}
+        for kind in ("roads", "buildings"):
+            try:
+                datasets[kind] = online_features(bbox, kind)
+            except Exception:
+                logging.exception("OSM retrieval: %s", kind)
+                issues[kind] = "Serviciul extern nu a furnizat un strat utilizabil."
+        if not datasets:
+            raise ValueError("Serviciul Overpass este indisponibil pentru drumuri și clădiri.")
+        roads, buildings = datasets.get("roads"), datasets.get("buildings")
         source = "OpenStreetMap / Overpass"
 
-    roads = gpd.clip(roads, poly, keep_geom_type=True) if len(roads) else roads
-    if len(roads):
+    roads = gpd.clip(roads, poly, keep_geom_type=True) if roads is not None and len(roads) else roads
+    if roads is not None and len(roads):
         roads = roads[roads.geom_type.isin(["LineString", "MultiLineString"])].copy()
         roads["is_real_road"] = roads["fclass"].isin(config.REAL_ROADS)
 
     # buildings: keep WHOLE footprints that touch the polygon (do not cut houses in half)
-    if len(buildings):
+    if buildings is not None and len(buildings):
         buildings = buildings[buildings.intersects(poly)].copy().reset_index(drop=True)
         buildings["building_id"] = buildings.index
 
-    write_geojson(buildings, b_path)
-    write_geojson(roads, r_path)
+    if buildings is not None:
+        write_geojson(buildings, b_path)
+    if roads is not None:
+        write_geojson(roads, r_path)
 
     meta = {
         "polygon_hash": sig,
-        "buildings": int(len(buildings)),
-        "roads": int(len(roads)),
+        "buildings": len(buildings) if buildings is not None else None,
+        "roads": len(roads) if roads is not None else None,
+        "issues": issues,
         "source": source,
         "osm_snapshot_note": "Cartografie de referință; data ei poate diferi de data inundației.",
     }
@@ -84,14 +98,16 @@ def fetch_osm(event, output_dir):
 
 def _result(b_path, r_path, meta, bbox, cached, b=None, r=None):
     return {
-        "status": "ready",
+        "status": "partial" if meta.get("issues") else "ready",
+        "reason": " · ".join(f"{label}: {meta['issues'][kind]}" for kind, label in
+                             (("roads", "Drumuri"), ("buildings", "Clădiri")) if kind in meta.get("issues", {})) or None,
         "cached": cached,
         "attribution": meta.get("source", "Geofabrik / Microsoft"),
-        "buildings": str(b_path),
-        "roads": str(r_path),
+        "buildings": str(b_path) if meta["buildings"] is not None else None,
+        "roads": str(r_path) if meta["roads"] is not None else None,
         "counts": {"buildings": meta["buildings"], "roads": meta["roads"]},
         "files": [
-            make_file("osm_buildings", b_path, b, bounds=bbox),
-            make_file("osm_roads", r_path, r, bounds=bbox),
+            make_file("osm_"+kind,path,frame,bounds=bbox) for kind,path,frame in
+            (("buildings",b_path,b),("roads",r_path,r)) if meta[kind] is not None
         ],
     }

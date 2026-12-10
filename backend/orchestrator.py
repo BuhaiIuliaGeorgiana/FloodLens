@@ -180,7 +180,7 @@ def road_observation_result(event, obs, osm, folder):
 
 
 def _run_exposure(event: dict, observations: list[dict], osm_result: dict, out_dir: str, source_status: dict, run_id: str) -> list[dict]:
-    if not isinstance(osm_result, dict) or osm_result.get("status") != "ready" or not observations:
+    if not isinstance(osm_result, dict) or osm_result.get("status") not in ("ready","partial") or not observations:
         return []
 
     source_status["exposure"] = "processing"
@@ -210,7 +210,7 @@ def _run_exposure(event: dict, observations: list[dict], osm_result: dict, out_d
         if road_failed:
             source_status["exposure"] = "failed"
         else:
-            source_status["exposure"] = "ready" if exposure_results else "waiting_for_data"
+            source_status["exposure"] = osm_result["status"] if exposure_results else "waiting_for_data"
     except Exception as error:
         source_status["exposure"] = "failed"
         exposure_results.append({

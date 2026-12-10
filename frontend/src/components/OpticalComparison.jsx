@@ -1,86 +1,66 @@
-import { useEffect, useMemo, useState } from "react";
-import PecheaComparison from "./PecheaComparison";
-import { productUrl } from "./SentinelMapLayer";
-import { naturalColour } from "../utils/observationMap.mjs";
+import {useEffect,useMemo,useState} from "react";
+import {productUrl} from "./SentinelMapLayer";
+import {commonView,modes,opticalScenes} from "../utils/opticalScenes.mjs";
+import {utcDay} from "../utils/observationMap.mjs";
+import "../pages/landing.css";
 
-const projectY = latitude => Math.log(Math.tan(Math.PI / 4 + latitude * Math.PI / 360)) * 180 / Math.PI;
-
-function scenesOf(layers, products) {
-    const scenes = new Map();
-    for (const layer of [...products, ...layers]) {
-        const path = layer.preview_path || layer.storage_path;
-        if (!naturalColour(layer) || !path || !/\.png$/i.test(path) || !Array.isArray(layer.bounds)) continue;
-        const [west,south,east,north] = layer.bounds;
-        if (![west,south,east,north].every(Number.isFinite) || east <= west || north <= south || Math.abs(north)>=90 || Math.abs(south)>=90) continue;
-        const stamp = layer.acquired_at?.replace(" ","T");
-        const time = stamp && Date.parse(/Z$|[+-]\d\d:\d\d$/.test(stamp) ? stamp : stamp+"Z");
-        const id = Number.isFinite(time) ? String(time) : layer.observation_id || layer.period || path;
-        if (scenes.has(id)) continue;
-        const label = Number.isFinite(time) ? new Date(time).toLocaleString("ro-RO",{timeZone:"UTC"})+" UTC" :
-            ({before:"Înainte", during:"În timpul evenimentului", after:"După eveniment"}[layer.period] || id);
-        scenes.set(id,{id,label,time,layer,path,x:west,y:-projectY(north),w:east-west,h:projectY(north)-projectY(south)});
-    }
-    const published = [...scenes.values()];
-    // Older runs also publish an undated copy of the during RGB as an event layer.
-    const datedDuring = published.some(s=>Number.isFinite(s.time) && s.layer.privateProduct && s.layer.period !== "before");
-    return published.filter(s=>!(datedDuring && !Number.isFinite(s.time) && s.layer.period === "during")).sort((a,b)=>(a.time ?? Infinity)-(b.time ?? Infinity));
+const format = stamp => new Date(stamp).toLocaleString("ro-RO",{timeZone:"UTC"})+" UTC";
+function SceneSelector({scene,options,onChange,title,event,quality}) {
+    const day=utcDay(scene.stamp),start=utcDay(event.started_at),end=utcDay(event.ended_at);
+    const period=start && day<start ? "Înainte de eveniment" : end && day>end ? "După eveniment" : start ? "În timpul evenimentului" : "Perioadă nespecificată";
+    const meta=Object.values(quality?.scenes ?? {}).find(s=>s?.id===scene.sceneId);
+    return <label className="field">{title}<select value={scene.id} onChange={e=>onChange(e.target.value)}>
+        {options.map(s=><option key={s.id} value={s.id}>{format(s.stamp)} · {s.sceneId}</option>)}</select>
+        <small>Sentinel-2 · {period}{Number.isFinite(meta?.cloud_cover_pct) && " · nori în scenă "+meta.cloud_cover_pct.toFixed(1)+"%"}</small></label>;
 }
 
-function Frame({left,right}) {
-    const [split,setSplit] = useState(50);
-    const [urls,setUrls] = useState(null);
-    const [failed,setFailed] = useState(false);
+function Frame({left,right,split,setSplit}) {
+    const [assets,setAssets]=useState(null);
     useEffect(()=>{
         let active=true;
-        Promise.all([left,right].map(s=>productUrl(s.layer,s.path))).then(value=>{if(active)setUrls(value);})
-            .catch(()=>{if(active)setFailed(true);});
+        const fetchAsset=async p=>({base:await productUrl(p.layer,p.path),overlay:p.overlay && await productUrl(p.layer,p.overlay)});
+        Promise.all((right?[left,right]:[left]).map(fetchAsset)).then(urls=>{if(active)setAssets({urls});})
+            .catch(error=>{console.error("Optical preview",error);if(active)setAssets({error:true});});
         return ()=>{active=false;};
     },[left,right]);
-    const x=Math.max(left.x,right.x), y=Math.max(left.y,right.y);
-    const w=Math.min(left.x+left.w,right.x+right.w)-x, h=Math.min(left.y+left.h,right.y+right.h)-y;
-    if (w<=0 || h<=0) return <p>Scenele selectate nu au o zonă comună.</p>;
-    if (failed) return <p role="alert">Previzualizarea Sentinel-2 nu a putut fi încărcată.</p>;
-    if (!urls) return <p role="status">Se încarcă imaginile…</p>;
-    return <div className="fl-swipe" style={{"--split":split+"%"}}>
-        {[right,left].map((s,i)=><svg key={i} className={i?"fl-left":""} aria-label={s.label} role="img"
-            viewBox={[x,y,w,h].join(" ")} style={{position:"absolute",width:"100%",height:"100%"}}>
-            <rect x={x} y={y} width={w} height={h} fill="#dce7ed"/>
-            <image x={s.x} y={s.y} width={s.w} height={s.h} href={urls[i?0:1]} preserveAspectRatio="none" onError={()=>setFailed(true)}/>
-        </svg>)}
-        <i className="fl-divider" aria-hidden="true"><b>↔</b></i>
-        <input type="range" min="0" max="100" value={split} aria-label="Poziția liniei de comparație" onChange={e=>setSplit(Number(e.target.value))}/>
+    const view=commonView(right?[left,right]:[left]);
+    if (!view) return <p>Scenele nu au suprafață comună.</p>;
+    if (assets?.error) return <p role="alert">Imaginea nu a putut fi încărcată din arhivă.</p>;
+    if (!assets) return <p role="status">Se încarcă imaginile…</p>;
+    const {x,y,w,h}=view;
+    return <div className="fl-swipe" style={{"--split":split+"%",height:"auto",width:"100%",maxWidth:(520*w/h)+"px",aspectRatio:w/h,marginInline:"auto"}}>
+        {(right?[1,0]:[0]).map(i=>{
+            const p=i?right:left;
+            return <svg key={i} aria-hidden="true" className={!i && right?"fl-left":""} viewBox={[x,y,w,h].join(" ")} style={{position:"absolute",inset:0,width:"100%",height:"100%"}}>
+                <rect x={x} y={y} width={w} height={h} fill="#dce7ed"/>
+                {[assets.urls[i].base,assets.urls[i].overlay].filter(Boolean).map(url=><image key={url} x={p.x} y={p.y} width={p.w} height={p.h} href={url} preserveAspectRatio="none" onError={()=>setAssets({error:true})}/>)}
+            </svg>;
+        })}
+        {right && <><i className="fl-divider" aria-hidden="true"><b>↔</b></i>
+            <input type="range" min="0" max="100" value={split} aria-label="Poziția liniei de comparație" onChange={e=>setSplit(Number(e.target.value))}/></>}
     </div>;
 }
 
-function SingleScene({scene}) {
-    const [url,setUrl] = useState("");
-    const [failed,setFailed] = useState(false);
-    useEffect(()=>{
-        let active = true;
-        productUrl(scene.layer,scene.path).then(value=>{if(active)setUrl(value);})
-            .catch(()=>{if(active)setFailed(true);});
-        return ()=>{active=false;};
-    },[scene]);
-    if (failed) return <p role="alert">Imaginea nu a putut fi încărcată.</p>;
-    return <figure>{url && <img className="w-full max-h-[460px] object-contain" src={url} alt={"Imagine Sentinel-2 · "+scene.label} onError={()=>setFailed(true)}/>}
-        <figcaption>{scene.label} · Pentru comparație mai trebuie o achiziție.</figcaption></figure>;
-}
-
-export default function OpticalComparison({event,products,layers}) {
-    const scenes=useMemo(()=>scenesOf(layers,products),[layers,products]);
-    const [leftId,setLeft]=useState(""), [rightId,setRight]=useState("");
-    const left=scenes.find(s=>s.id===leftId) ?? scenes[0];
-    const others=scenes.filter(s=>s!==left);
-    const right=others.find(s=>s.id===rightId) ?? others.at(-1);
-    if (!right && event.slug==="pechea-2024-09" && event.visibility==="public")
-        return <div className="fl-public"><PecheaComparison/></div>;
-    return <section className="card grid gap-3"><h2>Compară imaginile Sentinel-2</h2>
-        {right ? <>
-            <div className="grid gap-3 sm:grid-cols-2">{[[left,scenes,setLeft,"Imaginea din stânga"],[right,others,setRight,"Imaginea din dreapta"]].map(([value,options,set,label])=>
-                <label key={label} className="field">{label}<select value={value.id} onChange={e=>set(e.target.value)}>
-                    {options.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</select></label>)}</div>
-            <Frame key={left.path+"|"+right.path} left={left} right={right}/>
-            <p className="text-sm text-muted">Culori naturale pe aceeași zonă. Deplasează linia sau folosește săgețile tastaturii.</p>
-        </> : left ? <SingleScene key={left.path} scene={left}/> : <p>Nu sunt disponibile imagini în culori naturale pentru această rulare.</p>}
+export default function OpticalComparison({event,products,layers,quality}) {
+    const scenes=useMemo(()=>opticalScenes(products,layers),[products,layers]);
+    const [a,setA]=useState(""),[b,setB]=useState(""),[mode,setMode]=useState("rgb"),[split,setSplit]=useState(50);
+    const left=scenes.find(s=>s.id===a) ?? scenes[0], others=scenes.filter(s=>s!==left);
+    const right=others.find(s=>s.id===b) ?? others.at(-1);
+    const missing=[left,right].filter(s=>s && !s[mode]);
+    return <section className="card grid gap-3"><h2>Compară observațiile Sentinel-2</h2>
+        <p>Alege o scenă de referință și o observație din timpul sau de după eveniment. Deplasează linia pentru a urmări schimbările.</p>
+        <div className="flex flex-wrap gap-2">{Object.entries(modes).map(([key,label])=><button type="button" className={key===mode?"btn":"btn btn-secondary"} aria-pressed={key===mode} key={key} onClick={()=>setMode(key)}>{label}</button>)}</div>
+        {left && <div className="grid gap-3 sm:grid-cols-2"><SceneSelector title="Stânga" scene={left} options={scenes} onChange={setA} event={event} quality={quality}/>
+            {right && <SceneSelector title="Dreapta" scene={right} options={others} onChange={setB} event={event} quality={quality}/>}</div>}
+        {!left ? <p>Rularea nu conține previzualizări Sentinel-2 cu data și poziția cunoscute.</p> : missing.length ?
+            <p role="status">{modes[mode]} · produs indisponibil pentru {missing.map(s=>format(s.stamp)).join(", ")}.</p> :
+            <Frame key={[mode,left.id,right?.id].join("|")} left={left[mode]} right={right?.[mode]} split={split} setSplit={setSplit}/>}
+        {left && !right && <p>O singură achiziție disponibilă.</p>}
+        {mode==="rgb" ? <p>Culorile naturale arată vegetația, construcțiile, solul și apa vizibile la momentul trecerii satelitului.</p> :
+            <div><p><strong>MNDWI = (Green − SWIR) / (Green + SWIR)</strong></p><p>Benzile verde și infraroșu de undă scurtă ajută la delimitarea apei. O valoare mai mare sugerează un semnal de apă mai puternic.</p>
+            <div aria-label="Scară MNDWI între minus unu și plus unu" style={{maxWidth:320,background:"linear-gradient(90deg,#aa8237,#559e99,#00b9fa)",height:10}}/>
+            <div style={{maxWidth:320,display:"flex",justifyContent:"space-between"}}><span>−1</span><span>0</span><span>+1</span></div>
+            {mode==="water" && <p><strong style={{color:"#0c76be"}}>Albastru</strong> · apă detectată automat la MNDWI &gt; 0,1. Poate include lacuri și râuri permanente. Masca de inundație potențială verifică și creșterea indicelui față de referință.</p>}</div>}
+        <small>Gri deschis · fără observație validă. Norii și umbrele pot limita analiza. Verifică extinderea inundației, acoperirea validă și expunerea parcelei înainte de constatarea pe teren.</small>
     </section>;
 }

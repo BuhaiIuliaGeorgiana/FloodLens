@@ -21,14 +21,15 @@ def candidates(s1, s2, osm=None, depth=None):
             yield "sentinel1", obs["observation_id"], obs.get("acquired_at"), kind, item
     scene = ((s2.get("metadata") or {}).get("scenes") or {}).get("during") or {}
     baseline = ((s2.get("metadata") or {}).get("scenes") or {}).get("before") or {}
-    path = (s2.get("files") or {}).get("before_true_colour")
-    if baseline.get("id") and path:
-        yield "sentinel2", baseline["id"], baseline.get("date_utc"), "true_colour", {"local_path": path, "period": "before"}
+    for kind in ("true_colour", "mndwi"):
+        path = (s2.get("files") or {}).get("before_" + kind)
+        if baseline.get("id") and path:
+            yield "sentinel2", baseline["id"], baseline.get("date_utc"), kind, {"local_path": path, "period": "before"}
     for kind, path in (s2.get("files") or {}).items():
         if kind in {"true_colour", "ndwi", "mndwi", "flood_mask", "valid_mask"} and isinstance(path, str):
             yield "sentinel2", scene.get("id") or "during", scene.get("date_utc"), kind, {"local_path": path}
 
-    if osm and osm.get("status") == "ready":
+    if osm and osm.get("status") in ("ready","partial"):
         for kind in ("roads", "buildings"):
             if osm.get(kind):
                 yield "osm", "reference", None, kind, {"local_path": osm[kind], "attribution": osm.get("attribution")}
@@ -55,6 +56,8 @@ def optical_preview(path, kind):
                         resampling=Resampling.bilinear if kind == "true_colour" else Resampling.nearest)
         valid = (vrt.read(vrt.count, out_shape=(h, w)) > 0) & np.isfinite(data).all(axis=0)
         rgba = np.zeros((h, w, 4), dtype="uint8")
+        if kind in {"ndwi", "mndwi", "detected_water"}:
+            valid &= (data[0] >= -1) & (data[0] <= 1)
         if valid.any():
             if kind == "true_colour":
                 lo, hi = (0, 255) if src.dtypes[0] == "uint8" else np.percentile(data[:, valid], (2, 98))
@@ -62,12 +65,15 @@ def optical_preview(path, kind):
             elif kind in {"ndwi", "mndwi"}:
                 scale = np.clip((data[0, valid] + 1) / 2, 0, 1)
                 rgba[valid, :3] = np.column_stack((170*(1-scale), 130+55*scale, 55+195*scale))
+            elif kind == "detected_water":
+                valid &= data[0] > 0.1
+                rgba[valid, :3] = (12, 118, 190)
             else:
                 valid &= data[0] == 1
                 rgba[valid, :3] = (30, 115, 215) if kind == "flood_mask" else (50, 165, 105)
             rgba[valid, 3] = 255 if kind == "true_colour" else 220
         bounds = list(transform_bounds(vrt.crs, "EPSG:4326", *vrt.bounds))
-    png = path.with_name(path.stem + "_map.png")
+    png = path.with_name(path.stem + ("_water.png" if kind == "detected_water" else "_map.png"))
     Image.fromarray(rgba).save(png)
     return png, bounds
 
@@ -93,6 +99,10 @@ def publish_products(event_id, run_id, s1, s2, osm=None, depth=None):
                 png, bounds = optical_preview(path, kind)
                 store(png, f"{folder}/{png.name}", "image/png")
                 product.update(preview_path=f"{folder}/{png.name}", bounds=bounds)
+                if kind == "mndwi":
+                    water, _ = optical_preview(path, "detected_water")
+                    store(water, f"{folder}/{water.name}", "image/png")
+                    product["water_preview_path"] = f"{folder}/{water.name}"
         except Exception:
             logging.exception("Optional Sentinel product failed: %s %s", kind, run_id)
             product["warning"] = "Previzualizarea sau fișierul nu a putut fi publicat."

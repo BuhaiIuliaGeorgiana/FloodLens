@@ -24,7 +24,7 @@ export const defaultCandidate = candidates => rankCandidates(candidates)[0] ?? n
 
 function lonLatExtent(property) {
     if (property.boundary_geojson) {
-        const ring = property.boundary_geojson.coordinates[0];
+        const ring = property.boundary_geojson.type === "MultiPolygon" ? property.boundary_geojson.coordinates.flatMap(p=>p[0]) : property.boundary_geojson.coordinates[0];
         return ring.reduce(([w, s, e, n], [x, y]) => [Math.min(w, x), Math.min(s, y), Math.max(e, x), Math.max(n, y)], [180, 90, -180, -90]);
     }
     return [property.longitude, property.latitude, property.longitude, property.latitude];
@@ -74,7 +74,8 @@ export function pickImagery(event, pair) {
     const [scene, baseline] = isS2 ? pair.observation_id.split("__") : [];
     const scenes = sceneDetails(run, pair, scene, baseline);
     const candidates = layers.filter(l => !pair || (l.run_id === pair.run_id && sourceKey(l.source) === sourceKey(pair.source)));
-    const before = candidates.filter(l => l.period === "before" && (!isS2 ||
+    const baselineProduct = isS2 && baseline && run?.sentinel_products?.find(p => p.source === "sentinel2" && p.layer_type === "true_colour" && p.observation_id === baseline && p.preview_path && p.bounds);
+    const before = baselineProduct ? {...baselineProduct,storage_path:baselineProduct.preview_path,privateProduct:true} : candidates.filter(l => l.period === "before" && (!isS2 ||
         matchesScene(l, baseline, scenes.beforeScene?.date_utc)))
         .sort((a, b) => String(b.acquired_at).localeCompare(String(a.acquired_at)))[0] ?? null;
     let during = null;

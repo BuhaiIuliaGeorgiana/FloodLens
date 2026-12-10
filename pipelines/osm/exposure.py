@@ -114,8 +114,8 @@ def calculate_exposure(event, observation, osm_data, output_dir):
     metric = pick_metric_crs(poly)
     poly_m = polygons_only(gpd.GeoSeries([poly], crs=4326).to_crs(metric).iloc[0])
 
-    buildings = read_geojson(osm_data["buildings"])
-    roads = read_geojson(osm_data["roads"])
+    buildings = read_geojson(osm_data["buildings"]) if osm_data.get("buildings") else gpd.GeoDataFrame(geometry=[],crs=4326)
+    roads = read_geojson(osm_data["roads"]) if osm_data.get("roads") else gpd.GeoDataFrame(geometry=[],crs=4326)
     b_m = buildings.to_crs(metric) if len(buildings) else buildings
     r_m = roads.to_crs(metric) if len(roads) else roads
 
@@ -169,6 +169,12 @@ def calculate_exposure(event, observation, osm_data, output_dir):
         "valid_area_ha": round(valid_ha, 2) if valid_ha is not None else None,
         "note": config.NOTE,
     }
+    for kind in ("buildings","roads"):
+        if not osm_data.get(kind):
+            files_out = [entry for entry in files_out if entry[0] != "exposed_"+kind]
+            for key in summary:
+                if key.startswith(kind+"_"):
+                    summary[key] = None
     if not flood_found:
         summary["reason"] = "no flooded area inside the valid area of this observation"
     s_path = out / f"exposure_summary_{suffix}.json"

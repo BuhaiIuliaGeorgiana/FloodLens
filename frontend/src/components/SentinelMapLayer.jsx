@@ -39,10 +39,11 @@ export default function SentinelMapLayer({ layer, onError }) {
             if (!response.ok) throw new Error();
             return {geo:await response.json()};
         }
-        load().then(value => {if (!controller.signal.aborted) setAsset(value);})
+        load().then(value => {if (!controller.signal.aborted) setAsset({...value, layer});})
             .catch(() => {if (!controller.signal.aborted) onError("Stratul selectat nu a putut fi încărcat.");});
         return () => controller.abort();
     },[layer,onError]);
+    if (asset?.layer !== layer) return null;
     if (asset?.geo) {
         const kind=layer.layer_type;
         const color=kind === "buildings" ? "#805d44" : kind === "roads" ? "#5d6668" : kind.includes("coverage") ? "#21825d" : kind.includes("limitation") ? "#af731e" : "#126cbe";

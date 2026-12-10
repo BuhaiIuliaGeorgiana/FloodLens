@@ -1,4 +1,6 @@
-import clip from "polygon-clipping";
+import {renderMap, photoJpeg} from "../utils/caseReport/maps.mjs";
+import {makeCaseReport} from "../utils/caseReport/pdf.mjs";
+import * as clip from "../utils/geometry.mjs";
 import { supabase } from "../config/supabase";
 import { productUrl } from "../components/SentinelMapLayer";
 import { addressOf, loadLayerPolygons, readResult } from "./propertyService";
@@ -43,7 +45,7 @@ export async function downloadCaseReport({event, file, property, candidates, sel
     const result = candidate?.result;
 
     onProgress("Se desenează hărțile…");
-    const {renderMap, photoJpeg} = await import("../utils/caseReport/maps.mjs");
+
     const view = mapView(property, MAP);
     const parcel = property.boundary_geojson?.coordinates;
     const unknown = parcel && result?.valid ? clip.difference(parcel, ...(result.valid.length ? [result.valid] : [])) : [];
@@ -67,7 +69,7 @@ export async function downloadCaseReport({event, file, property, candidates, sel
     onProgress("Se generează PDF-ul…");
     const response = await fetch(import.meta.env.BASE_URL + "fonts/dossier.ttf");
     if (!response.ok) throw new Error("Fontul raportului nu a putut fi încărcat.");
-    const {makeCaseReport} = await import("../utils/caseReport/pdf.mjs");
+
     const source = candidate?.pair.source;
     const bytes = await makeCaseReport({
         event, property, candidate, candidates, notes, photos, missing,

@@ -1,4 +1,5 @@
 """Rebuild cartographic products from an existing run without contacting Earth Engine."""
+import logging
 from collections import defaultdict
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -40,7 +41,7 @@ def observations(event, run_id, folder):
 
 def retry_osm(event, run):
     statuses = dict(run["source_status"])
-    products = [p for p in (run.get("sentinel_products") or []) if p.get("source") not in {"osm", "osm_exposure"}]
+    products = list(run.get("sentinel_products") or [])
     revision = str(uuid4())
     prefix = f"{event['id']}/{run['id']}/osm-retry/{revision}"
     def publish(path, kind, source, folder, **metadata):
@@ -48,6 +49,8 @@ def retry_osm(event, run):
         key = f"{prefix}/{folder}/{path.name}"
         fmt = path.suffix[1:]
         store(path, key, "application/geo+json" if fmt == "geojson" else "application/json")
+        products[:] = [p for p in products if not (p.get("source")==source and p.get("layer_type")==kind
+                       and (source == "osm" or (p.get("observation_id")==metadata.get("observation_id") and p.get("acquired_at")==metadata.get("acquired_at"))))]
         products.append(dict(source=source, layer_type=kind, storage_path=key, format=fmt, **metadata))
 
     table = supabase.table("pipeline_runs")
@@ -56,11 +59,13 @@ def retry_osm(event, run):
         try:
             root = Path(tmp)
             osm = fetch_osm(event, root)
-            if osm["status"] != "ready":
+            if osm["status"] not in ("ready","partial"):
                 raise ValueError(osm.get("reason") or "OSM indisponibil.")
             for kind in ("roads", "buildings"):
+                if not osm.get(kind):
+                    continue
                 publish(osm[kind], kind, "osm", "reference", attribution=osm.get("attribution"))
-            statuses["osm"] = "ready"
+            statuses["osm"] = osm["status"]
             stage = "exposure"
             statuses[stage] = "waiting_for_data"
             for obs, dest in observations(event, run["id"], root):
@@ -70,15 +75,16 @@ def retry_osm(event, run):
                 for item in result["files"]:
                     publish(item["path"], item["type"], "osm_exposure", dest.name,
                             observation_id=obs["observation_id"], acquired_at=obs["acquired_at"])
-                if obs["source"] == "sentinel1":
+                if obs["source"] == "sentinel1" and osm.get("roads"):
                     roads = road_observation_result(event, obs, osm, dest / "road_analysis")
                     export_results(event["id"], run["id"], event["slug"], roads, revision=revision)
-                statuses[stage] = "ready"
-            message = None
+                statuses[stage] = osm["status"]
+            message = osm.get("reason")
         except Exception as exc:
+            logging.exception("OSM retry failed at %s for %s", stage, run["id"])
             statuses[stage] = "failed"
             message = f"Reîncercare {stage}: {exc}"
         payload = dict(source_status=statuses, status=_compute_overall_status(statuses), message=message)
-        if statuses["osm"] == "ready":
+        if statuses["osm"] in ("partial","ready"):
             payload["sentinel_products"] = products
         table.update(payload).eq("id", run["id"]).execute()

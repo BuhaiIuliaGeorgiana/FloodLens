@@ -7,7 +7,7 @@ export function useDailyFlood(event,runId,day,excluded) {
     const options = useMemo(()=>observationsOnDay(event.event_layers ?? [],day,runId),[event.event_layers,day,runId]);
     const selected = useMemo(()=>options.filter(row=>!excluded.includes(row.key)),[options,excluded]);
     const request = useMemo(()=> selected.map(row=>({
-        source:row.source, acquired_at:row.acquired_at, observation_id:row.observation_id,
+        run_id:row.run_id, source:row.source, acquired_at:row.acquired_at, observation_id:row.observation_id,
         coverageUrl:url(row.parts.valid_coverage[0]), floodUrl:url(row.parts.flood_extent[0])
     })),[selected]);
     const [loaded,setLoaded] = useState(null);

@@ -184,7 +184,7 @@ function ProcessingPanel({ eventId, canStart, onRunFinished, history = [] }){
             {run && <RunJournal latest={run} history={history} statusLabels={STATUS_LABELS} sourceLabels={SOURCE_LABELS}/>}
             <SentinelDetails details={run?.source_details}/>
             {run && !isActive && !Object.keys(run.source_details ?? {}).length && <p>Detaliile Sentinel nu au fost salvate pentru această rulare.</p>}
-            {user && canStart && !isActive && (run?.source_status?.osm === "failed" || run?.source_status?.exposure === "failed") && (
+            {user && canStart && !isActive && ["osm", "exposure"].some(key => ["failed", "partial"].includes(run?.source_status?.[key])) && (
                 <button className="btn btn-secondary justify-self-start" disabled={starting || loading || !isPipelineConfigured}
                     onClick={() => handleProcess(run.id)}>Reîncearcă OSM și expunerea</button>
             )}
