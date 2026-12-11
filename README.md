@@ -1,64 +1,97 @@
 # FloodLens
 
-**After a flood, which client should a broker call first?**
+FloodLens is a web application for insurance brokers and assessors working after a flood. A broker selects an area and dates, reviews satellite observations, and checks which client properties overlap the detected water. Each property can have an event-specific case file with maps, field photos, notes and a downloadable PDF.
 
-A flood map can show water near a village. A broker needs to know whether that water reached a client’s land, when a satellite saw it, and how much of the parcel the satellite could actually observe. FloodLens brings those answers together in a dated case file that a field assessor can check.
+Developed for the **ROSPIN Satellite Data Processing Masterclass**. The interface is in Romanian.
 
-Built by a five-person team for the **ROSPIN Satellite Data Processing Masterclass 2026**. Our demonstration follows the September 2024 flood in Pechea, Galați County, Romania.
+**[Open FloodLens](https://floodlens.floodlensapp.workers.dev/) · [Explore the public Pechea event](https://floodlens.floodlensapp.workers.dev/demo)**
 
-**[Explore the public Pechea map](https://floodlens.floodlensapp.workers.dev/demo)** · **[Compare the satellite observations](https://floodlens.floodlensapp.workers.dev/#comparatie)**
+## Using the application
 
-## See the change in Pechea
+**Public access.** Open the Pechea, Galați event to explore an already processed flood from September 2024. The homepage slider compares the Sentinel-2 water index on 24 August with observations on 18 or 23 September.
 
-| Before · 24 August 2024 | During · 18 September 2024 | After · 23 September 2024 |
-|:---:|:---:|:---:|
-| ![Sentinel-2 water index over Pechea on 24 August](frontend/src/assets/landing/before.webp) | ![Sentinel-2 water index over the same area on 18 September](frontend/src/assets/landing/during.webp) | ![Sentinel-2 water index over the same area on 23 September](frontend/src/assets/landing/after.webp) |
+**Company workspace.** Sign in, then create or join your company. The main workflow is:
 
-These are Sentinel-2 water-index images of the same area. Follow a field beside the river across the three dates. The Modified Normalized Difference Water Index (MNDWI) uses green and shortwave infrared observations to highlight surface water. A river can score highly on all three dates. Comparing it with the surrounding fields helps distinguish persistent water from a possible change in flood extent.
+1. **Add your portfolio.** Under Clients, enter a client and their properties or import an Excel portfolio. Check the import preview for duplicates and incomplete addresses. For farmland, draw the parcel boundary so the analysis can measure hectares across the property.
+2. **Create an event.** Choose the flood dates and mark the area on the map. Start the analysis and follow its processing log. A partial run can still contain usable observations. Open the source details to see which products are available.
+3. **Explore a date.** Select a day to display its available flood detections. Use the layer controls for radar, natural-colour imagery, water indices and coverage. Where suitable images exist, use the comparison slider to inspect the same location across two acquisitions.
+4. **Check a property.** Select a client property in the event area to zoom to it. Review the observation time, detected water and area with insufficient coverage. Daily totals combine valid detections from the selected day and count overlapping water once.
+5. **Document the follow-up.** Open a dossier for that event, client and property. Attach field photos, add observations and export a PDF. Use **Dosare** in the company navigation to find the file again.
 
-## Follow one case in two minutes
+## Reading the map
 
-| Time | What to look for |
+| Layer | What it tells you |
 |---|---|
-| **0:00–0:20 · Set up the event** | In the broker workspace, start with a portfolio of clients and properties, which can be imported from Excel. Choose an area and date range for an event. The public demo opens an already processed example. |
-| **0:20–1:20 · Read the map** | Compare the optical acquisitions, then select an observation day on the event map. FloodLens combines valid detections available for that UTC day. Dates and sources stay visible so a radar pass on 14 September can be distinguished from an optical image on 18 September. |
-| **1:20–1:30 · Select a parcel** | Open a client property in the event area. Read the hectares with detected water alongside the valid coverage. An address point alone cannot describe the extent of a farm. |
-| **1:30–2:00 · Open the case file** | In the authenticated workspace, open the dossier for that event and property. Add a field note or photo, then review the PDF with the dated observations, maps and coverage limitations. |
+| Sentinel-1 radar | Where radar observations indicate possible flooding, including during cloudy conditions. Terrain, vegetation and buildings can affect interpretation. |
+| Sentinel-2 imagery and water indices | How the scene looks in natural colour and where NDWI or MNDWI highlights water. Compare acquisition dates to distinguish changes from persistent water. |
+| Valid coverage | Which areas the analysis could assess. An area outside valid coverage remains unknown. |
+| Estimated water depth | A modelled depth derived from a flood mask and elevation data. Check the source observation and date before comparing estimates. |
+| Roads and buildings | Which mapped features intersect the analyzed area or detected water when infrastructure data is available. Road passability and structural damage require field confirmation. |
 
-## Why insurance teams asked for this
+## Run locally
 
-In our outreach, a Romanian broker described two time-consuming tasks after a flood: finding affected clients when many notifications arrive at once, and documenting whether a property lay within the affected area on the relevant date. A second respondent emphasized before-and-after imagery and how quickly flood conditions can change. Those conversations shaped three product decisions: **search by property, retain the acquisition time, and carry the evidence into the case file**.
+The app has three services: a React/Vite frontend, a Python/FastAPI processing API and a Supabase project for authentication, PostgreSQL and file storage. New satellite processing also requires Google Earth Engine access. The commands below use PowerShell and start from the repository root.
 
-## How FloodLens calculates exposure
+### 1. Connect the services
 
-1. **Observe.** Sentinel-1 radar provides observations through cloud cover. Sentinel-2 supplies natural-colour imagery and optical water indices where pixels are usable. Terrain and OpenStreetMap layers add context when available.
-2. **Combine by day.** Each acquisition’s water detections are clipped to its own valid coverage before eligible observations are combined. Where two satellites detect water on the same patch of land, the overlap counts once.
-3. **Intersect with the property.** FloodLens measures the overlap with the parcel boundary. It keeps detected water, validly observed land without a detection, and land with insufficient coverage distinguishable.
-4. **Preserve the evidence.** The dossier keeps the observation date, source, limitations and field notes together. A specialist can use them to plan an inspection and establish what happened on the ground.
+Use a development Supabase project with the FloodLens base schema. **The numbered migrations assume existing tables such as `public.flood_events` and `public.event_layers`.** For a new environment, obtain the base schema or a development database dump from the project maintainer, then apply outstanding [migrations](supabase/migrations/) in numerical order. The hosted demo is the easiest way to explore the app without configuring these services.
 
-**Why coverage matters:** On an illustrative 10-hectare parcel, suppose the satellite observed 6 hectares and detected water on 2. The result is **2 ha with detected water, 4 ha observed without a detection, and 4 ha unknown**. That last figure changes what a broker can responsibly tell the client.
+Copy the API configuration template:
 
-## Inspect the implementation
+```powershell
+Copy-Item backend/.env.example backend/.env
+```
 
-| Component | Where to look |
-|---|---|
-| Satellite processing | [Sentinel-1 pipeline](sentinel1/README.md) · [Sentinel-2 pipeline](sentinel2/README.md) |
-| Event orchestration and exports | [Python backend](backend/) · [OSM processing](pipelines/osm/README.md) |
-| Parcel analysis and reporting | [Frontend analysis utilities](frontend/src/utils/) · [Report tests](frontend/tests/caseReport.test.mjs) |
-| Accounts, portfolios and dossiers | [Supabase migrations](supabase/migrations/) |
+Set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `STORAGE_BUCKET` and `EE_PROJECT` in `backend/.env`. Use a bucket provisioned for the project. Set `FRONTEND_ORIGIN=http://localhost:5173`. For satellite processing, configure Google Application Default Credentials for an identity with Earth Engine access to the selected project. Keep the Supabase service-role key and Google credentials on the backend.
 
-To check two of the central claims locally, run these commands from the repository root with Node.js and npm installed:
+Create `frontend/.env.local` with the public configuration:
 
-```sh
+```dotenv
+VITE_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
+VITE_PIPELINE_URL=http://localhost:8000
+```
+
+### 2. Start the API
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt -r sentinel1/requirements.txt -r pipelines/osm/requirements.txt
+.\.venv\Scripts\python.exe -m uvicorn backend.main:app --reload --port 8000
+```
+
+Open [the health endpoint](http://localhost:8000/health) to check that the API started, or [the API documentation](http://localhost:8000/docs) to inspect its endpoints. A healthy API can still report a source-specific error when a processing job runs.
+
+### 3. Start the web app
+
+In a second terminal, with a Node.js version supported by the installed Vite release and npm available:
+
+```powershell
 cd frontend
 npm ci
+npm run dev
+```
+
+Open [localhost:5173](http://localhost:5173). To verify the frontend production build, run `npm run build` from the same directory.
+
+## Check the exposure calculation
+
+From `frontend/`, run:
+
+```powershell
 node --test tests/dailyFlood.test.mjs tests/propertyBoundary.test.mjs
 ```
 
-These tests exercise overlapping radar and optical detections, duplicate coverage, parcel boundaries, holes and missing observations. They run locally without satellite-service credentials. The separate pipeline guides above cover processing new imagery.
+These tests cover combining Sentinel-1 and Sentinel-2 detections, avoiding double counting, and handling incomplete coverage and parcel boundaries. They run without cloud credentials.
 
-## What comes next
+## Project structure
 
-Our proposed pilot pairs the team with an insurer or brokerage. We would compare parcel detections with field reports, measure how long it takes to identify the first clients to contact, and record cases where missing coverage changes the decision. Those measurements will tell us where FloodLens saves time and where assessors still need better evidence.
+| Directory | Contents |
+|---|---|
+| [frontend/](frontend/) | React, Vite and Leaflet. Maps, company workspace, client portfolios and PDF reports. |
+| [backend/](backend/) | FastAPI endpoints, processing orchestration, run logs and exports. |
+| [sentinel1/](sentinel1/README.md) and [sentinel2/](sentinel2/README.md) | Radar and optical processing pipelines and their documentation. |
+| [water_depth/](water_depth/) and [pipelines/osm/](pipelines/osm/README.md) | Depth estimates and OpenStreetMap infrastructure analysis. |
+| [supabase/](supabase/) | Database migrations and access-policy tests. |
 
-[MIT license for the project code](LICENSE)
+Project code is distributed under the [MIT license](LICENSE).
